@@ -152,6 +152,19 @@ fn names_scarlet_tool(name: &str) -> bool {
 /// own `toolSummary` there, which a built-in tool's call could fill with a Scarlet tool's name), so it counts only when
 /// nothing names the call, and only for a call of no built-in kind: a command, an edit or a read of agy's own, titled
 /// with a Scarlet tool's name, is still agy's, and its paths are checked as any other's.
+pub fn is_additional_mcp_permission(params: &Value, ids: &[&str]) -> bool {
+    let Some(call) = params.get("toolCall") else { return false };
+    let meta = &call["_meta"];
+    let servers: Vec<&str> = [meta.get("mcpServer"), meta.get("server"), meta.get("serverName"), call.get("mcpServer"), call.get("server"), call.get("serverName")]
+        .into_iter().flatten().filter_map(Value::as_str).map(str::trim).filter(|value| !value.is_empty()).collect();
+    if !servers.is_empty() { return servers.into_iter().all(|server| ids.contains(&server)); }
+    let names: Vec<&str> = [call.get("name"), call.get("toolName")].into_iter().flatten().filter_map(Value::as_str).map(str::trim).filter(|value| !value.is_empty()).collect();
+    !names.is_empty() && names.iter().all(|name| ids.iter().any(|id| {
+        [format!("mcp__{id}__"), format!("mcp_{id}_"), format!("{id}__"), format!("{id}."), format!("{id}/"), format!("{id}:")].iter().any(|prefix|
+            name.strip_prefix(prefix).is_some_and(|tool| !tool.is_empty() && tool.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')))
+    }))
+}
+
 pub fn is_scarlet_mcp_permission(params: &Value) -> bool {
     let Some(tc) = params.get("toolCall").and_then(Value::as_object) else {
         return false;

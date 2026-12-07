@@ -11,7 +11,7 @@ import {
   SHUTDOWN_FLUSH_TIMEOUT_MS,
   type Telemetry,
 } from "./analytics.js";
-import { SCARLET_VERSION, telemetryConfig } from "./config.js";
+import { DEFAULT_POSTHOG_KEY, SCARLET_VERSION, telemetryConfig } from "./config.js";
 import { installId } from "./identity.js";
 
 const START = Date.parse("2026-01-01T00:00:00.000Z");
@@ -88,7 +88,7 @@ const names = (request: Sent) => request.body.batch.map(event => event.event);
 
 describe("when telemetry is off", () => {
   it("does nothing without a project key", async () => {
-    const t = telemetry({ env: { SCARLET_POSTHOG_KEY: "" } });
+    const t = telemetry({ env: { SCARLET_POSTHOG_KEY: "" }, defaultKey: DEFAULT_POSTHOG_KEY });
     expect(t.active).toBe(false);
     t.record("feature.used", { feature: "project.create" });
     t.start();

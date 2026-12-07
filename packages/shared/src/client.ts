@@ -18,7 +18,7 @@ import type { AudioTrackSelection, Author, Change, CutAssessment, CutReview, Dia
 import type { EditActionRequest, EditActionResponse, WorkspaceEditSection, WorkspaceStateResponse } from "./workspaceState.js";
 import type { TransitionPack } from "./transitions.js";
 import type { SavedLut } from "./luts.js";
-import type { ActivityEntry, ExpandMediaPathsResponse, MusicReading, TrashedProject, FullRenderKeys, PlaybackCacheStatus, SourceCacheStatus, ProjectDetail, ProjectSummary, CreateProjectRequest, UpdateProjectRequest, Render, RenderFileInfo, RenderRequest, ServerSettings, User, WaveformResponse, RetakeGroup, LocalModelStatus, TelemetryUnavailable, HandoffResponse } from "./api.js";
+import type { ActivityEntry, ExpandMediaPathsResponse, MusicReading, TrashedProject, FullRenderKeys, PlaybackCacheStatus, SourceCacheStatus, ProjectDetail, ProjectSummary, CreateProjectRequest, UpdateProjectRequest, Render, RenderFileInfo, RenderRequest, ServerSettings, User, WaveformResponse, RetakeGroup, LocalModelStatus, TelemetryUnavailable, HandoffResponse, AdditionalMcpServer, AdditionalMcpServerInput } from "./api.js";
 import type { AgentHost, RunChoice } from "./agents.js";
 import type { AnswerOptions, CompleteTaskRequest, CreateTaskRequest, PictureMarks, RewordTaskRequest, TaskAttachment, Task, TaskEvent, TaskPrompt, TaskSkillDraft } from "./tasks.js";
 import type { KeepEditsRequest, UnkeepEditsRequest, KeptEdit, ApproveResponse, CreateNoteRequest, ProposeChangeRequest, ReviseRequest, UpdateNoteRequest, VersionSummary, DialogueCutsRequest, JoinCrossfades, FlagEditRequest, CutChoicesRequest, StagedCutRevision } from "./changes.js";
@@ -697,7 +697,7 @@ export class ScarletClient extends ClientTransport {
 
   // Agent hosts
   registerHost(body: { name: string; platform: string; agents: AgentHost["agents"] }) {
-    return this.post<{ host: AgentHost }>("/hosts/register", body);
+    return this.post<{ host: AgentHost; hostSecret?: string }>("/hosts/register", body);
   }
   heartbeat(hostId: string, agents: AgentHost["agents"], running?: string[], signal?: AbortSignal) {
     return this.request<{ cancelled?: string[] }>("POST", `/hosts/${hostId}/heartbeat`, { agents, running }, { signal });
@@ -1220,6 +1220,14 @@ export class ScarletClient extends ClientTransport {
   updateSettings(body: Partial<ServerSettings>) {
     this.settingsBatch = undefined;
     return this.patch<{ settings: ServerSettings }>("/settings", body);
+  }
+
+  /** Additional HTTP MCP servers. Tokens are write-only: omit `token` to keep it, send "" to clear it. */
+  mcpServers() {
+    return this.get<{ servers: AdditionalMcpServer[] }>("/settings/mcp-servers");
+  }
+  updateMcpServers(servers: AdditionalMcpServerInput[]) {
+    return this.put<{ servers: AdditionalMcpServer[] }>("/settings/mcp-servers", { servers });
   }
 
   // YouTube connection, final-cut chapters & direct upload

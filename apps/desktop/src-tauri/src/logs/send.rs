@@ -14,9 +14,9 @@ use tauri::State;
 use super::{cleaned_logs, clip, recent_problems, redact, system_report, ReportWords};
 use crate::AppState;
 
-/// Public, write-only token for the Scarlet project in PostHog US Cloud. The same as `DEFAULT_POSTHOG_KEY` in
+/// KVE has no built-in reporting destination. Kept in step with `DEFAULT_POSTHOG_KEY` in
 /// `apps/server/src/telemetry/config.ts`; a test keeps the two the same.
-const DEFAULT_POSTHOG_KEY: &str = "phc_xWw7KkqDL4iYF6fd4E4bm7WDNADN2AsAd5nzDUjh8d7N";
+const DEFAULT_POSTHOG_KEY: &str = "";
 const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
 /// PostHog takes events up to 1 MB. The newest part of the log that fits well under that goes with the report.
 const LOG_TAIL_BYTES: usize = 300_000;
@@ -34,7 +34,7 @@ struct Destination {
 fn destination(env: impl Fn(&str) -> Option<String>, release_build: bool) -> Destination {
     let set = |name: &str| env(name).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     let supplied = set("SCARLET_POSTHOG_KEY");
-    let release = release_build && supplied.is_none() && set("SCARLET_TELEMETRY_CHANNEL").map(|c| c.to_lowercase()) != Some("dev".into());
+    let release = release_build && !DEFAULT_POSTHOG_KEY.is_empty() && supplied.is_none() && set("SCARLET_TELEMETRY_CHANNEL").map(|c| c.to_lowercase()) != Some("dev".into());
     Destination {
         key: supplied.unwrap_or_else(|| DEFAULT_POSTHOG_KEY.to_string()),
         host: set("SCARLET_POSTHOG_HOST").unwrap_or_else(|| DEFAULT_POSTHOG_HOST.to_string()).trim_end_matches('/').to_string(),
@@ -120,7 +120,13 @@ fn payload(to: &Destination, report: &Report, token: Option<&str>) -> serde_json
     })
 }
 
+fn configured(to: &Destination) -> Result<(), String> {
+    if to.key.trim().is_empty() { return Err("Problem reports are not configured in this build.".into()); }
+    Ok(())
+}
+
 async fn deliver(to: &Destination, body: &serde_json::Value) -> Result<(), String> {
+    configured(to)?;
     let client = reqwest::Client::builder().timeout(SEND_TIMEOUT).build().map_err(|e| e.to_string())?;
     let response = client.post(format!("{}/batch/", to.host)).json(body).send().await.map_err(|e| {
         if e.is_timeout() { "The connection timed out.".to_string() } else if e.is_connect() { "Scarlet couldn't reach the internet.".to_string() } else { e.to_string() }
@@ -153,6 +159,7 @@ pub async fn send_problem_report(state: State<'_, AppState>, report: ReportWords
 }
 
 async fn send(state: &AppState, to: &Destination, words: ReportWords) -> Result<SentReport, String> {
+    configured(to)?;
     let at = crate::util::now_iso();
     let (system, token) = system_report(state, &at).await;
     let system = serde_json::from_str(&redact(&system.to_string(), token.as_deref())).unwrap_or(serde_json::Value::Null);
@@ -209,6 +216,7 @@ fn details_payload(to: &Destination, report: &uuid::Uuid, description: &str, ins
 #[tauri::command]
 pub async fn send_problem_details(state: State<'_, AppState>, details: ReportDetails) -> Result<(), String> {
     let to = destination(|name| std::env::var(name).ok(), option_env!("SCARLET_RELEASE_CHANNEL").is_some_and(|c| !c.is_empty()));
+    configured(&to)?;
     let report = uuid::Uuid::parse_str(&details.report_id).map_err(|_| "That report can't be found.".to_string())?;
     if details.description.trim().is_empty() {
         return Err("Write what happened first.".into());
@@ -261,7 +269,7 @@ mod tests {
     #[test]
     fn goes_where_usage_reports_go_with_the_same_overrides() {
         let none = |_: &str| None;
-        assert_eq!(destination(none, true), Destination { key: DEFAULT_POSTHOG_KEY.into(), host: DEFAULT_POSTHOG_HOST.into(), channel: "release" });
+        assert_eq!(destination(none, true), Destination { key: DEFAULT_POSTHOG_KEY.into(), host: DEFAULT_POSTHOG_HOST.into(), channel: "dev" });
         assert_eq!(destination(none, false).channel, "dev");
         let own = |name: &str| match name {
             "SCARLET_POSTHOG_KEY" => Some(" phc_own ".into()),
@@ -312,7 +320,7 @@ mod tests {
         assert_eq!(p["onScreen"], serde_json::json!(["Couldn’t open the project"]));
         assert_eq!(p["recentProblems"][0], "[2026-11-26][15:13:59][ERROR] [ui] [error] 15:13:59.000 +0ms uncaught");
         assert!(p["log"].as_str().unwrap().contains("tsk_123456789abc running"));
-        assert_eq!(p["channel"], "release");
+        assert_eq!(p["channel"], "dev");
         assert_eq!(p["$process_person_profile"], false);
         assert_eq!(p["$geoip_disable"], true);
         // Without a usage id, the report has an id of its own.
@@ -357,6 +365,14 @@ mod tests {
         assert_eq!(p["reference"], "3F2A-91BC");
         assert_eq!(p["description"], "I pressed Export twice. key [redacted]");
         assert_eq!(p["channel"], "dev");
+    }
+
+    #[tokio::test]
+    async fn no_key_never_contacts_the_report_service() {
+        let host = fake::engine(|_, _| (200, String::new())).await;
+        let to = Destination { key: String::new(), host: host.url.clone(), channel: "dev" };
+        assert_eq!(deliver(&to, &serde_json::json!({})).await.unwrap_err(), "Problem reports are not configured in this build.");
+        assert!(host.bodies("POST /batch/").is_empty());
     }
 
     #[tokio::test]

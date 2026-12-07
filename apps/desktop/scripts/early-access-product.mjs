@@ -4,12 +4,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const earlyAccessName = "Scarlet Early Access";
-export const earlyAccessId = "com.forwardfuture.scarlet.earlyaccess";
+export const earlyAccessName = "Kuble Video Editor Early Access";
+export const earlyAccessId = "com.kuble.kve.earlyaccess";
 
 export function applyEarlyAccessProduct(config) {
   const main = config.app.windows.find(window => window.label === "main");
-  if (!main || config.bundle.publisher !== "Forward Future" || config.bundle.windows.nsis.installMode !== "currentUser") {
+  if (!main || config.bundle.publisher !== "Kuble" || config.bundle.windows.nsis.installMode !== "currentUser") {
     throw new Error("The Early Access upgrade requires a main window and the original Windows publisher and per-user install mode.");
   }
   config.productName = main.title = earlyAccessName;

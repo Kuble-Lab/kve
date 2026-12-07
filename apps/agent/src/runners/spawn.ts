@@ -128,10 +128,13 @@ const DRAIN_AFTER_MS = 5000;
 export const CLI_TELEMETRY_OFF: Readonly<Record<string, string>> = { DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1" };
 
 export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions): SpawnHandle {
+  const secrets = Object.entries(opts.env ?? {}).filter(([key, value]) => key.startsWith("KVE_MCP_") && key.endsWith("_TOKEN") && value).map(([, value]) => value!);
+  const redactMcp = (text: string) => secrets.reduce((clean, token) => clean.split(token).join("[redacted]"), text);
   const spec = runnerSpec(file, args, opts.env);
   const child = spawn(spec.file, spec.args, {
     cwd: opts.cwd,
-    env: { ...opts.env, ...CLI_TELEMETRY_OFF },
+    // Defence in depth if a caller ever puts a host credential in its environment.
+    env: { ...Object.fromEntries(Object.entries(opts.env).filter(([key]) => key.toUpperCase() !== "SCARLET_HOST_SECRET")), ...CLI_TELEMETRY_OFF },
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
     detached: process.platform !== "win32", // own process group, including tool subprocesses
@@ -144,7 +147,7 @@ export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions
   const log = (msg: string) => {
     if (!opts.log) return;
     try {
-      opts.log(msg);
+      opts.log(redactMcp(msg));
     } catch {
       /* a log line never stops a run */
     }
@@ -226,7 +229,7 @@ export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions
   const addStderr = (chunk: string) => {
     stderr += chunk;
     if (stderr.length > 64_000) stderr = stderr.slice(-32_000);
-    opts.onStderr?.(chunk);
+    opts.onStderr?.(redactMcp(chunk));
   };
   // A handler that throws inside a stream listener is an uncaught exception: it would take the whole host down.
   const emitLine = (line: string) => {
@@ -263,7 +266,7 @@ export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions
   const logOutcome = (o: SpawnOutcome) => {
     if (!opts.log) return;
     const ran = humanDuration(performance.now() - runStarted);
-    const tail = stderrTail(o.stderr);
+    const tail = stderrTail(redactMcp(o.stderr));
     const said = tail ? `; stderr: ${tail}` : "";
     const how = o.signal ? ` (signal ${o.signal})` : "";
     if (spawnError !== undefined) log(`could not start ${name}: ${clip(spawnError)}`);
@@ -283,7 +286,7 @@ export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions
       clearTimeout(interruptTimer);
       opts.signal?.removeEventListener("abort", onAbort);
       if (buf.trim()) emitLine(buf.replace(/\r$/, ""));
-      const outcome = { code, signal, timedOut, stalled, aborted, killed, stderr };
+      const outcome = { code, signal, timedOut, stalled, aborted, killed, stderr: redactMcp(stderr) };
       logOutcome(outcome);
       const pid = child.pid;
       if (!noting || !pid) return resolve(outcome);

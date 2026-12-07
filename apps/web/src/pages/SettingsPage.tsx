@@ -4,6 +4,7 @@ import { AboutSettings } from "../components/shell/AboutSettings";
 import { AlphaSettings } from "../components/shell/AlphaSettings";
 import { CheckInSettings } from "../components/shell/CheckInSettings";
 import { LearningSettings } from "../components/shell/LearningSettings";
+import { McpServersSettings } from "../components/shell/McpServersSettings";
 import { MediaStorageSettings } from "../components/shell/MediaStorageSettings";
 import { VideoFoldersSettings } from "../components/shell/VideoFoldersSettings";
 import { TalkingToYouSettings } from "../components/shell/TalkingToYouSettings";
@@ -470,6 +471,7 @@ export function SettingsPage() {
             {tab === "advanced" && (
               <>
                 <AlphaSettings />
+                <McpServersSettings />
                 <ExportLogs />
                 <ServerSettingsForm section="advanced" />
                 <RequestsAtOnceSettings />

@@ -36,8 +36,8 @@ for (const [target, dmgArch, arch, name, earlyAccess] of [
 ]) {
   test(`verifies the version and CPU inside the distributed ${name} disk image`, { skip: process.platform === "win32" }, t => {
     const { root, release, dest, file, tool } = fixture(t, target, earlyAccess);
-    const product = earlyAccess ? "Scarlet Early Access" : "Scarlet";
-    const id = earlyAccess ? "com.forwardfuture.scarlet.earlyaccess" : "com.forwardfuture.scarlet";
+    const product = earlyAccess ? "Kuble Video Editor Early Access" : "Kuble Video Editor";
+    const id = earlyAccess ? "com.kuble.kve.earlyaccess" : "com.kuble.kve";
     const verify = () => verifyDesktopPackage(target, "0.1.4", dest, root, earlyAccess);
     const dmg = join(release, "bundle/dmg", `${product}_0.1.4_${dmgArch}.dmg`);
     file(dmg);
@@ -59,7 +59,7 @@ for (const [target, dmgArch, arch, name, earlyAccess] of [
     tool("plutil", `if [ "$2" = CFBundleIdentifier ]; then echo "${id}"; else cat "$6"; fi`);
     tool("lipo", `echo ${arch}`);
     verify();
-    const distributed = join(dest, `${product.replaceAll(" ", "-")}-0.1.4-macOS-${name}.dmg`);
+    const distributed = join(dest, `${earlyAccess ? "Scarlet-Early-Access" : "Scarlet"}-0.1.4-macOS-${name}.dmg`);
     assert.equal(readFileSync(distributed, "utf8"), "0.1.4");
 
     file(dmg, "0.1.3");
@@ -93,14 +93,14 @@ test("checks Windows app and both installer resources before staging either inst
   const { root, release, dest, file, tool } = fixture(t, target, true);
   const verify = () => verifyDesktopPackage(target, "0.1.4", dest, root, true);
   const app = join(release, "scarlet-desktop.exe");
-  const setup = join(release, "bundle/nsis/Scarlet Early Access_0.1.4_x64-setup.exe");
-  const msi = join(release, "bundle/msi/Scarlet Early Access_0.1.4_x64_en-US.msi");
+  const setup = join(release, "bundle/nsis/Kuble Video Editor Early Access_0.1.4_x64-setup.exe");
+  const msi = join(release, "bundle/msi/Kuble Video Editor Early Access_0.1.4_x64_en-US.msi");
   tool("powershell.exe", `case "$SCARLET_VERIFY_FILE" in
-    *.msi) case "$4" in *OpenDatabase*ProductVersion*) ;; *) exit 2;; esac; printf '{"product":"Scarlet Early Access","upgradeCode":"{7C84D69F-5F09-50DE-84D2-2DEF58073B57}","version":"%s","names":["scarlet.txt","node.txt","JAVASC~1.TXT|javascript.txt","rust.txt","rust-standard-library.html","whisper-audio-dependencies.txt","sherpa-dependencies.txt","rnnoise-models.txt","speaker-onnxruntime-1.28.2-third-party.txt","chrome-headless-shell.txt","chrome-headless-shell.exe","LICENSE.headless_shell","icudtl.dat","uhm.txt","uhm-model-license.txt","ThirdPartyNotices.txt","LICENSE-CODE.txt","LICENSE-LLVM.txt","nsis-3.13.txt"]}' "$(cat "$SCARLET_VERIFY_FILE")"; exit 0;;
+    *.msi) case "$4" in *OpenDatabase*ProductVersion*) ;; *) exit 2;; esac; printf '{"product":"Kuble Video Editor Early Access","upgradeCode":"{4FFA175C-8305-559C-8124-62C8CDD9101B}","version":"%s","names":["scarlet.txt","node.txt","JAVASC~1.TXT|javascript.txt","rust.txt","rust-standard-library.html","whisper-audio-dependencies.txt","sherpa-dependencies.txt","rnnoise-models.txt","speaker-onnxruntime-1.28.2-third-party.txt","chrome-headless-shell.txt","chrome-headless-shell.exe","LICENSE.headless_shell","icudtl.dat","uhm.txt","uhm-model-license.txt","ThirdPartyNotices.txt","LICENSE-CODE.txt","LICENSE-LLVM.txt","nsis-3.13.txt"]}' "$(cat "$SCARLET_VERIFY_FILE")"; exit 0;;
     *.exe) case "$4" in *GetVersionInfo*ProductVersion*) ;; *) exit 2;; esac;;
     *) exit 2;;
   esac
-  printf '{"product":"Scarlet Early Access","version":"%s"}' "$(cat "$SCARLET_VERIFY_FILE")"`);
+  printf '{"product":"Kuble Video Editor Early Access","version":"%s"}' "$(cat "$SCARLET_VERIFY_FILE")"`);
   const payload = "scarlet-desktop.exe scarlet.txt node.txt javascript.txt rust.txt rust-standard-library.html whisper-audio-dependencies.txt sherpa-dependencies.txt rnnoise-models.txt speaker-onnxruntime-1.28.2-third-party.txt chrome-headless-shell.txt chrome-headless-shell/chrome-headless-shell.exe chrome-headless-shell/LICENSE.headless_shell chrome-headless-shell/icudtl.dat uhm.txt uhm-model-license.txt ThirdPartyNotices.txt LICENSE-CODE.txt LICENSE-LLVM.txt nsis-3.13.txt";
   tool("7z", `for file in ${payload}; do echo "Path = $file"; done`);
   file(app, "0.1.4.0");
@@ -120,12 +120,12 @@ test("checks Windows app and both installer resources before staging either inst
   tool("7z", 'printf "Path = scarlet-desktop.exe\\nPath = ffmpeg.exe\\n"');
   assert.throws(verify, /unexpectedly bundles ffmpeg.exe/);
   tool("powershell.exe", `case "$SCARLET_VERIFY_FILE" in
-    *.msi) echo '{"product":"Scarlet Early Access","version":"0.1.4","upgradeCode":"wrong"}';;
-    *) echo '{"product":"Scarlet Early Access","version":"0.1.4"}';;
+    *.msi) echo '{"product":"Kuble Video Editor Early Access","version":"0.1.4","upgradeCode":"wrong"}';;
+    *) echo '{"product":"Kuble Video Editor Early Access","version":"0.1.4"}';;
   esac`);
   assert.throws(verify, /wrong Early Access MSI upgrade code/);
-  tool("powershell.exe", `echo '{"product":"Scarlet","version":"0.1.4"}'`);
-  assert.throws(verify, /reports product Scarlet, expected Scarlet Early Access/);
+  tool("powershell.exe", `echo '{"product":"Kuble Video Editor","version":"0.1.4"}'`);
+  assert.throws(verify, /reports product Kuble Video Editor, expected Kuble Video Editor Early Access/);
 });
 
 test("the Early Access overlay preserves the published product, per-user installer lineage and resources", () => {
@@ -134,9 +134,9 @@ test("the Early Access overlay preserves the published product, per-user install
   applyEarlyAccessProduct(config);
   assert.deepEqual(config, {
     ...original,
-    productName: "Scarlet Early Access",
-    identifier: "com.forwardfuture.scarlet.earlyaccess",
-    app: { ...original.app, windows: original.app.windows.map(w => w.label === "main" ? { ...w, title: "Scarlet Early Access" } : w) },
+    productName: "Kuble Video Editor Early Access",
+    identifier: "com.kuble.kve.earlyaccess",
+    app: { ...original.app, windows: original.app.windows.map(w => w.label === "main" ? { ...w, title: "Kuble Video Editor Early Access" } : w) },
   });
   config.bundle.windows.nsis.installMode = "perMachine";
   assert.throws(() => applyEarlyAccessProduct(config), /per-user install mode/);

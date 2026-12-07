@@ -2,9 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { WsEvent } from "@scarlet/shared";
+import { TASK_HEADER, ATTEMPT_HEADER, type WsEvent } from "@scarlet/shared";
+import { PEER_HEADER } from "../devices/origin.js";
 import { createApp, type ScarletApp } from "../app.js";
-import { accessToken } from "../auth.js";
+import { accessToken, editorToken } from "../auth.js";
 
 let dataDir: string;
 let app: ScarletApp;
@@ -86,4 +87,68 @@ it("makes offline hosts from earlier releases readable when a library reopens", 
   expect(saved.agents).toEqual([agents[1]]);
   expect(saved.extraAgents).toEqual([{ index: 0, agent: agents[0] }, { index: 2, agent: agents[2] }]);
   expect(app.ctx.repos.hosts.get(host.id)?.agents).toEqual(agents.slice(0, 2));
+});
+
+async function register(name = "Host") {
+  return post<{ host: { id: string }; hostSecret: string }>("/hosts/register", { name, platform: "test", agents: [] });
+}
+
+it("requires the local host capability as well as its workspace bearer to release MCP credentials", async () => {
+  const token = "test-only-mcp-token";
+  const saved = await app.app.request("/api/settings/mcp-servers", { method: "PUT", headers: {
+    Authorization: `Bearer ${editorToken(app.ctx)}`, "Content-Type": "application/json",
+  }, body: JSON.stringify({ servers: [{ id: "test", url: "https://mcp.example.test/mcp", enabled: true, token }] }) });
+  expect(saved.status).toBe(200);
+  const { host, hostSecret } = await register();
+  const other = await register("Other host");
+  const valid = { Authorization: `Bearer ${accessToken(app.ctx)}`, "X-Scarlet-Host-Id": host.id, "X-Scarlet-Host-Secret": hostSecret };
+  for (const headers of [
+    { ...valid, Authorization: `Bearer ${editorToken(app.ctx)}` },
+    { Authorization: valid.Authorization },
+    { ...valid, "X-Scarlet-Host-Secret": "" },
+    { ...valid, "X-Scarlet-Host-Secret": "f".repeat(64) },
+    { ...valid, "X-Scarlet-Host-Id": other.host.id },
+    { ...valid, "X-Scarlet-Host-Id": "unknown" },
+    { ...valid, [TASK_HEADER]: "task_test", [ATTEMPT_HEADER]: "now" },
+    { ...valid, [PEER_HEADER]: "1" },
+  ]) {
+    const res = await app.app.request("/api/hosts/mcp-servers", { headers });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.text()).not.toContain(token);
+  }
+  const res = await app.app.request("/api/hosts/mcp-servers", { headers: valid });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("Cache-Control")).toBe("no-store");
+  expect(await res.json()).toEqual({ servers: [{ id: "test", url: "https://mcp.example.test/mcp", token }] });
+  const listed = await app.app.request("/api/hosts", { headers: { Authorization: valid.Authorization } });
+  expect(await listed.text()).not.toContain(hostSecret);
+  expect(JSON.stringify(told)).not.toContain(hostSecret);
+  expect(JSON.stringify(app.ctx.repos.hosts.get(host.id))).not.toContain(hostSecret);
+
+  // Re-registration rotates the capability without changing the host ID.
+  const renewed = await register();
+  expect(renewed.host.id).toBe(host.id);
+  expect(renewed.hostSecret).not.toBe(hostSecret);
+  expect((await app.app.request("/api/hosts/mcp-servers", { headers: valid })).status).toBe(403);
+
+  // Restarting the engine loses every capability; a saved host ID grants nothing.
+  await app.ctx.close();
+  app = createApp({ dataDir, skillsSeedDir: join(dataDir, "none"), env: {}, log: () => {} });
+  expect((await app.app.request("/api/hosts/mcp-servers", { headers: { ...valid, "X-Scarlet-Host-Secret": renewed.hostSecret } })).status).toBe(403);
+  const afterRestart = await register();
+  expect((await app.app.request("/api/hosts/mcp-servers", { headers: { ...valid, "X-Scarlet-Host-Secret": afterRestart.hostSecret } })).status).toBe(200);
+});
+
+it("never issues host capabilities to editor, task or peer registrations", async () => {
+  for (const headers of [
+    { Authorization: `Bearer ${editorToken(app.ctx)}` },
+    { Authorization: `Bearer ${accessToken(app.ctx)}`, [TASK_HEADER]: "task_test", [ATTEMPT_HEADER]: "now" },
+    { Authorization: `Bearer ${accessToken(app.ctx)}`, [PEER_HEADER]: "1" },
+  ]) {
+    const res = await app.app.request("/api/hosts/register", { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Untrusted", platform: "test", agents: [] }) });
+    expect(res.status).toBeLessThan(300);
+    expect(await res.json()).not.toHaveProperty("hostSecret");
+  }
 });

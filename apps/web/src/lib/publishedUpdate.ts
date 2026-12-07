@@ -10,7 +10,7 @@ interface Release {
   assets: { name: string; state: string; size: number }[];
 }
 
-const source = "https://github.com/Forward-Future";
+const source = "https://github.com/Kuble-Lab";
 const versions = {
   stable: /^v(\d+\.\d+\.\d+)$/,
   "early-access": /^v(\d+\.\d+\.\d+)-early-access\.[1-9]\d*$/,
@@ -39,8 +39,8 @@ function hasInstallers(release: Release, channel: ReleaseChannel, version: strin
 /** Only published installers for this edition can be offered to its project library. */
 export async function publishedUpdate(channel: ReleaseChannel, installed: string): Promise<PublishedUpdate | null> {
   const stable = channel === "stable";
-  const repo = stable ? "scarlet" : "scarlet-releases";
-  const api = "https://api.github.com/repos/Forward-Future/" + repo + "/releases";
+  const repo = "kve";
+  const api = "https://api.github.com/repos/Kuble-Lab/" + repo + "/releases";
   let update: PublishedUpdate | null = null;
   // The downloads repository also holds the old Ubuntu Preview releases. Follow its pages while they are full.
   for (let page = 1; ; page++) {

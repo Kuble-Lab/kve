@@ -65,6 +65,12 @@ impl RunOptions {
     /// Resolve the trusted CLI before adding any media launchers. The CLI's interpreters and
     /// subprocesses must also never search the writable task for a program.
     pub fn prepare_cli(&mut self, default_cli: &str) -> Result<String> {
+        // Credentials go only in the child environment, never --settings or command arguments.
+        if self.workspace.is_some() {
+            for server in &self.mcp.additional_servers {
+                if let Some(token) = &server.token { self.env.insert(server.token_env_var(), token.clone()); }
+            }
+        }
         self.env = super::workspace::launch_env(&self.cwd, &self.env)?;
         let bin = match &self.bin {
             Some(bin) => bin.clone(),
@@ -162,7 +168,39 @@ pub(super) fn stderr_tail(stderr: &str) -> String {
 
 /// Leave Scarlet's own variables out of the CLI. Codex adds its MCP server's variables back itself.
 fn workspace_env(env: &HashMap<String, String>) -> HashMap<String, String> {
-    env.iter().filter(|(k, _)| !k.to_ascii_uppercase().starts_with("SCARLET_")).map(|(k, v)| (k.clone(), v.clone())).collect()
+    env.iter().filter(|(k, _)| !k.to_ascii_uppercase().starts_with("SCARLET_") && !(k.to_ascii_uppercase().starts_with("KVE_MCP_") && k.to_ascii_uppercase().ends_with("_TOKEN"))).map(|(k, v)| (k.clone(), v.clone())).collect()
+}
+
+/// Clean public events and results after parsing, keeping protocol control fields intact.
+pub async fn with_mcp_redaction<F, Fut>(mut opts: RunOptions, run: F) -> RunResult
+where F: FnOnce(RunOptions) -> Fut, Fut: std::future::Future<Output = RunResult> {
+    let secrets: Vec<String> = opts.mcp.additional_servers.iter().filter_map(|server| server.token.clone()).filter(|token| !token.is_empty()).collect();
+    fn clean(text: &str, secrets: &[String]) -> String {
+        secrets.iter().fold(text.to_string(), |text, token| text.replace(token, "[redacted]"))
+    }
+    fn clean_value(value: &mut Value, secrets: &[String]) {
+        match value {
+            Value::String(text) => *text = clean(text, secrets),
+            Value::Array(items) => items.iter_mut().for_each(|item| clean_value(item, secrets)),
+            Value::Object(items) => {
+                let original = std::mem::take(items);
+                for (key, mut item) in original { clean_value(&mut item, secrets); items.insert(clean(&key, secrets), item); }
+            },
+            _ => {},
+        }
+    }
+    let sink = opts.on_event.clone();
+    let event_secrets = secrets.clone();
+    opts.on_event = Arc::new(move |mut event| {
+        event.text = clean(&event.text, &event_secrets);
+        if let Some(data) = &mut event.data { clean_value(data, &event_secrets); }
+        sink(event);
+    });
+    let mut result = run(opts).await;
+    result.summary = clean(&result.summary, &secrets);
+    result.error = result.error.map(|text| clean(&text, &secrets));
+    result.question = result.question.map(|text| clean(&text, &secrets));
+    result
 }
 
 /// Dispatch on `opts.agent`.
@@ -213,6 +251,7 @@ pub(crate) mod testing {
         env.insert("SCARLET_SERVER".to_string(), "http://localhost:4000".to_string());
         env.insert("SCARLET_TOKEN".to_string(), "a\"b".to_string());
         McpSpec {
+            additional_servers: vec![],
             command: "C:\\Program Files\\nodejs\\node.exe".into(),
             args: vec!["C:\\scarlet\\packages\\mcp\\dist\\cli.js".into()],
             env,
@@ -259,6 +298,7 @@ pub(crate) mod testing {
         let events = Arc::new(Mutex::new(Vec::new()));
         let seen = events.clone();
         let mcp = McpSpec {
+            additional_servers: vec![],
             command: "scarlet-engine".into(),
             args: vec!["mcp".into()],
             env: BTreeMap::from([("SCARLET_SERVER".to_string(), "http://127.0.0.1:4000".to_string()), ("SCARLET_TOKEN".to_string(), "sct_test".to_string())]),

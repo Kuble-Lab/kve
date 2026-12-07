@@ -1577,3 +1577,42 @@ done
     let user_token = home.join(".gemini/antigravity-cli/antigravity-oauth-token");
     assert_eq!(std::fs::read_to_string(&user_token).unwrap(), mid_run_json);
 }
+
+#[test]
+fn additional_http_mcp_uses_acp_headers_never_command_arguments() {
+    let server = crate::host::types::HttpMcpServer { id: "creative-director".into(), url: "https://mcp.example.test/mcp".into(), token: Some("opaque-secret-token".into()) };
+    assert_eq!(server.acp_config(), json!({ "type": "http", "name": "creative-director", "url": "https://mcp.example.test/mcp", "headers": [{ "name": "Authorization", "value": "Bearer opaque-secret-token" }] }));
+    let cmd = build_gemini_command("agy", None);
+    assert!(!cmd.args.join(" ").contains("opaque-secret-token"));
+    assert!(!format!("{server:?}").contains("opaque-secret-token"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn additional_http_mcp_is_delivered_only_when_agy_advertises_http_and_run_has_workspace() {
+    for (workspace, http) in [(false, true), (true, false), (true, true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let (script, log_path) = fake_agy(dir.path(), false);
+        if http {
+            let source = std::fs::read_to_string(&script).unwrap().replace("\"agentCapabilities\":{", "\"agentCapabilities\":{\"mcpCapabilities\":{\"http\":true},");
+            std::fs::write(&script, source).unwrap();
+        }
+        let (mut opts, _) = crate::host::runner::testing::options("gemini", &task_dir(&dir), Some(script.to_string_lossy().into_owned()));
+        opts.workspace = workspace.then(crate::host::types::Workspace::default);
+        opts.mcp.additional_servers.push(crate::host::types::HttpMcpServer { id: "creative-director".into(), url: "https://mcp.example.test/mcp".into(), token: Some("opaque-secret-token".into()) });
+        opts.instruction = "Scarlet refused".into();
+        let result = run_gemini(opts).await;
+        assert!(result.ok, "{:?}", result.error);
+        let sent = std::fs::read_to_string(log_path).unwrap();
+        assert_eq!(sent.contains("Bearer opaque-secret-token"), workspace && http);
+    }
+}
+
+#[test]
+fn additional_http_mcp_permission_uses_identity_never_display_title() {
+    let ids = ["creative-director"];
+    assert!(is_additional_mcp_permission(&json!({"toolCall":{"_meta":{"server":"creative-director"}}}), &ids));
+    assert!(is_additional_mcp_permission(&json!({"toolCall":{"name":"mcp_creative-director_render"}}), &ids));
+    assert!(!is_additional_mcp_permission(&json!({"toolCall":{"_meta":{"server":"unknown"},"name":"mcp_creative-director_render"}}), &ids));
+    assert!(!is_additional_mcp_permission(&json!({"toolCall":{"name":"read_file","title":"mcp_creative-director_render"}}), &ids));
+}

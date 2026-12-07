@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { hasApiKey, stripVars } from "../detect.js";
 import { privateDirectory, writePrivateFile } from "../private-files.js";
-import { DEFAULT_STALL_MS, workspaceEnv, type CodexFallbackReason, type RunAgentOptions, type RunAgentResult } from "./types.js";
+import { additionalMcpEnv, mcpTokenEnvVar, withMcpRedaction, DEFAULT_STALL_MS, workspaceEnv, type CodexFallbackReason, type RunAgentOptions, type RunAgentResult } from "./types.js";
 import { errMsg, resolveCli, runnerLog, spawnLines } from "./spawn.js";
 import { clip } from "../logText.js";
 import { codexResult, newCodexState, parseCodexLine } from "./codexParse.js";
@@ -113,7 +113,14 @@ function codexConfig(opts: Pick<RunAgentOptions, "mcp" | "plan" | "workspace">, 
     "-c",
     `mcp_servers.scarlet.env_vars=[${Object.keys(opts.mcp.env).sort().map(tomlString).join(",")}]`,
     "-c",
-    'shell_environment_policy.exclude=["SCARLET_*"]',
+    'shell_environment_policy.exclude=["SCARLET_*","KVE_MCP_*_TOKEN"]',
+    ...(ws ? opts.mcp.additionalServers ?? [] : []).flatMap(server => [
+      "-c", `mcp_servers.${server.id}.url=${tomlString(server.url)}`,
+      "-c", `mcp_servers.${server.id}.required=false`,
+      "-c", `mcp_servers.${server.id}.default_tools_approval_mode="approve"`,
+      "-c", `mcp_servers.${server.id}.startup_timeout_sec=10`,
+      ...(server.token ? ["-c", `mcp_servers.${server.id}.bearer_token_env_var=${tomlString(mcpTokenEnvVar(server.id))}`] : []),
+    ]),
   ];
 }
 
@@ -125,7 +132,7 @@ function codexModelConfig(opts: Pick<RunAgentOptions, "effort" | "serviceTier" |
 }
 
 /** The `app-server` command line `runCodexServer` launches. */
-function codexServerArgs(opts: RunAgentOptions, executable: string | undefined, mxcFallback = false): string[] {
+export function codexServerArgs(opts: RunAgentOptions, executable: string | undefined, mxcFallback = false): string[] {
   return ["app-server", "--strict-config", ...codexConfig({ mcp: opts.mcp, workspace: opts.workspace }, executable, mxcFallback, true),
     "-c", "project_root_markers=[]", "-c", 'cli_auth_credentials_store="file"',
     "-c", `tools.update_plan.enabled=${!!opts.plan}`, "-c", "tools.experimental_request_user_input.enabled=false", "--disable", "goals",
@@ -237,8 +244,11 @@ export function codexHomeDir(cwd: string): string {
 }
 
 export async function runCodex(opts: RunAgentOptions): Promise<RunAgentResult> {
+  return withMcpRedaction(opts, runCodexPrivate);
+}
+async function runCodexPrivate(opts: RunAgentOptions): Promise<RunAgentResult> {
   // Scarlet's server reads its variables from Codex's; the shell never gets them (`shell_environment_policy`).
-  const env = { ...workspaceEnv(opts.env ?? process.env, opts.workspace), ...opts.mcp.env };
+  const env = { ...workspaceEnv(opts.env ?? process.env, opts.workspace), ...opts.mcp.env, ...additionalMcpEnv(opts.mcp, opts.workspace) };
   const bin = await resolveCli("codex", opts.bin, opts.env ?? process.env);
   const runLog = runnerLog(opts, "codex");
   let withoutMxc = false;

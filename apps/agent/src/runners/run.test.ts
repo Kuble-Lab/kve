@@ -105,7 +105,7 @@ rl.on("line", line => {
     return resume();
   }
   // agy 1.5 says it takes the session's own system prompt (systemPrompt.append).
-  if (method === "initialize") return send({ id, result: { protocolVersion: 1, agentCapabilities: process.env.FAKE_ACP_NO_PROMPT_META ? {} : { _meta: { antigravity: { systemPrompt: { append: true } } } } } });
+  if (method === "initialize") return send({ id, result: { protocolVersion: 1, agentCapabilities: process.env.FAKE_ACP_NO_PROMPT_META ? {} : { _meta: { antigravity: { systemPrompt: { append: true } } }, ...(process.env.FAKE_ACP_HTTP ? { mcpCapabilities: { http: true } } : {}) } } });
   if (method === "authenticate") return send({ id, result: {} });
   if (method === "session/new" || method === "session/resume") {
     const failTimes = Number(process.env.FAKE_ACP_FAIL_AUTH_TIMES || "0");
@@ -131,6 +131,7 @@ rl.on("line", line => {
         return send({ id, error: { code: -32000, message: "Authentication required" } });
       }
     }
+    if (method === "session/new" && process.env.FAKE_ACP_FAIL_EXTERNAL && params.mcpServers.some(server => server.name !== "scarlet")) return send({ id, error: { code: -32603, message: "External MCP unavailable" } });
     if (method === "session/new") return send({ id, result: { sessionId: "g1", configOptions } });
     if (params.sessionId === "g1") return send({ id, result: { sessionId: "g1", configOptions } });
     return send({ id, error: { code: -32602, message: "session not found: " + params.sessionId } });
@@ -1705,4 +1706,21 @@ printf '%s\\n' '${done}'
       await rm(dir, { recursive: true, force: true });
     }
   });
+});
+
+it("delivers HTTP MCP on ACP stdin only with capability and workspace, and retries unavailable servers with Scarlet alone", async () => {
+  for (const [workspace, http, fail] of [[true, true, false], [true, false, false], [false, true, false], [true, true, true]]) {
+    const secret = "opaque-external-mcp-token";
+    const { result, stdin, args } = await run(runGemini, { acp: true }, { agent: "gemini",
+      mcp: { ...mcp, additionalServers: [{ id: "creative-director", url: "https://mcp.example.test/mcp", token: secret }] },
+      ...(workspace && { workspace: { readDirs: [] } }), env: { ...(http && { FAKE_ACP_HTTP: "1" }), ...(fail && { FAKE_ACP_FAIL_EXTERNAL: "1" }) } });
+    expect(result.ok).toBe(true);
+    expect((await args()).join(" ")).not.toContain(secret);
+    const opens = (await stdin()).trim().split("\n").map(line => JSON.parse(line)).filter(message => message.method === "session/new");
+    expect(opens[0].params.mcpServers.some((server: { name: string }) => server.name === "creative-director")).toBe(!!workspace && !!http);
+    if (fail) {
+      expect(opens).toHaveLength(2);
+      expect(opens[1].params.mcpServers.map((server: { name: string }) => server.name)).toEqual(["scarlet"]);
+    }
+  }
 });

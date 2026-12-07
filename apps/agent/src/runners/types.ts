@@ -9,7 +9,17 @@ export interface RunnerEvent {
   data?: Record<string, unknown>;
 }
 
+export interface HttpMcpServer { id: string; url: string; token?: string }
+export function mcpTokenEnvVar(id: string): string { return `KVE_MCP_${id.replace(/-/g, "_").toUpperCase()}_TOKEN`; }
+export function additionalMcpEnv(mcp: McpSpec, workspace: Workspace | undefined): Record<string, string> {
+  return Object.fromEntries((workspace ? mcp.additionalServers ?? [] : []).filter(server => server.token).map(server => [mcpTokenEnvVar(server.id), server.token!]));
+}
+export function additionalAcpServers(mcp: McpSpec, workspace: Workspace | undefined, http: boolean): Record<string, unknown>[] {
+  return (workspace && http ? mcp.additionalServers ?? [] : []).map(server => ({ type: "http", name: server.id, url: server.url,
+    headers: server.token ? [{ name: "Authorization", value: `Bearer ${server.token}` }] : [] }));
+}
 export interface McpSpec {
+  additionalServers?: HttpMcpServer[];
   command: string;
   args: string[];
   env: Record<string, string>;
@@ -36,7 +46,7 @@ export const CONTROL_DIR = ".scarlet";
 /** A CLI's environment for a run: without Scarlet's own variables (the token among them), its links first on PATH. */
 export function workspaceEnv(env: NodeJS.ProcessEnv, workspace: Workspace | undefined, keep: readonly string[] = []): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(env)) if (!/^SCARLET_/i.test(key) || keep.includes(key)) out[key] = value;
+  for (const [key, value] of Object.entries(env)) if ((!/^SCARLET_/i.test(key) && !/^KVE_MCP_.*_TOKEN$/i.test(key)) || keep.includes(key)) out[key] = value;
   if (workspace?.binDir) {
     const pathKey = Object.keys(out).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
     out[pathKey] = [workspace.binDir, out[pathKey]].filter(Boolean).join(process.platform === "win32" ? ";" : ":");
@@ -223,4 +233,15 @@ export function plainAuthError(agent: string, error: string | undefined): string
   if (!isAuthError(error)) return undefined;
   const label = CLI_AUTH_LABELS[agent];
   return label ? `Not signed in to ${label}. Sign in to ${label} in Settings, then try again.` : undefined;
+}
+
+/** Redact after protocol parsing, so a short token cannot corrupt an ACP or CLI control message. */
+export async function withMcpRedaction(opts: RunAgentOptions, run: RunAgentFn): Promise<RunAgentResult> {
+  const secrets = (opts.mcp.additionalServers ?? []).flatMap(server => server.token ? [server.token] : []);
+  const clean = (text: string) => secrets.reduce((value, token) => value.split(token).join("[redacted]"), text);
+  const value = (data: unknown): unknown => typeof data === "string" ? clean(data) : Array.isArray(data) ? data.map(value)
+    : data && typeof data === "object" ? Object.fromEntries(Object.entries(data).map(([key, item]) => [clean(key), value(item)])) : data;
+  const result = await run({ ...opts, onEvent: event => opts.onEvent({ ...event, text: clean(event.text), ...(event.data && { data: value(event.data) as Record<string, unknown> }) }),
+    ...(opts.log && { log: message => opts.log!(clean(message)) }) });
+  return { ...result, summary: clean(result.summary), ...(result.error && { error: clean(result.error) }), ...(result.question && { question: clean(result.question) }) };
 }

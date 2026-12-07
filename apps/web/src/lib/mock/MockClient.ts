@@ -1348,6 +1348,18 @@ export class MockClient implements ScarletApi {
     return this.latency({ settings: this.store.db.settings }, 250);
   }
 
+  private mcpList: import("@scarlet/shared").AdditionalMcpServer[] = [];
+  async mcpServers() {
+    this.requireAuth();
+    return this.latency({ servers: this.mcpList });
+  }
+  async updateMcpServers(servers: import("@scarlet/shared").AdditionalMcpServerInput[]) {
+    this.requireAuth();
+    const before = new Map(this.mcpList.map(s => [s.id, s.hasToken]));
+    this.mcpList = servers.map(({ token, ...s }) => ({ ...s, hasToken: token === undefined ? !!before.get(s.id) : token !== "" }));
+    return this.latency({ servers: this.mcpList }, 250);
+  }
+
   // --- YouTube demo stand-in -----------------------------------------------------------
   // The demo stands in for a build with its own Google app: Connect YouTube is one press.
   private ytStatus: import("@scarlet/shared").YouTubeConnectionStatus = {

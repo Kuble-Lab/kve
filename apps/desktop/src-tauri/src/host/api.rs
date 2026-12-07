@@ -1,6 +1,7 @@
 //! Minimal typed client for the Scarlet HTTP API (the routes the host uses).
 
 use std::time::Duration;
+use std::sync::{Arc, Mutex};
 
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -52,6 +53,8 @@ pub struct Api {
     http: reqwest::Client,
     base: String,
     token: Option<String>,
+    // Never part of host status, persisted configuration, or a child environment.
+    host_credentials: Arc<Mutex<Option<(String, String)>>>,
 }
 
 impl Api {
@@ -59,7 +62,7 @@ impl Api {
         // The engine is this computer's own: an HTTP(S)_PROXY or ALL_PROXY the app inherits would otherwise carry its
         // address and token to the proxy, and a proxy elsewhere can't reach this computer's loopback anyway.
         let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(30)).build().expect("reqwest client");
-        Api { http, base: base_url.trim_end_matches('/').to_string(), token: token.map(str::to_string) }
+        Api { http, base: base_url.trim_end_matches('/').to_string(), token: token.map(str::to_string), host_credentials: Arc::default() }
     }
 
     pub fn token(&self) -> Option<&str> {
@@ -88,7 +91,14 @@ impl Api {
     }
 
     async fn request<T: DeserializeOwned>(&self, method: reqwest::Method, path: &str, body: Option<Value>, timeout: Option<Duration>) -> Result<T, ApiError> {
+        self.request_with_host(method, path, body, timeout, None).await
+    }
+
+    async fn request_with_host<T: DeserializeOwned>(&self, method: reqwest::Method, path: &str, body: Option<Value>, timeout: Option<Duration>, host: Option<(String, String)>) -> Result<T, ApiError> {
         let mut req = self.http.request(method, self.url(path));
+        if let Some((id, secret)) = host {
+            req = req.header("X-Scarlet-Host-Id", id).header("X-Scarlet-Host-Secret", secret);
+        }
         if let Some(t) = &self.token {
             req = req.bearer_auth(t);
         }
@@ -125,7 +135,7 @@ impl Api {
             // `{}` style responses map onto unit-like structs; use Value for those callers.
             return serde_json::from_str("null").map_err(|e| ApiError { status: None, code: "decode_error".into(), message: e.to_string() });
         }
-        serde_json::from_str(&text).map_err(|e| ApiError { status: Some(status.as_u16()), code: "decode_error".into(), message: format!("{e} in {}", crate::util::js_slice_prefix(&text, 200)) })
+        serde_json::from_str(&text).map_err(|e| ApiError { status: Some(status.as_u16()), code: "decode_error".into(), message: if matches!(path, "/hosts/register" | "/hosts/mcp-servers") { "Could not decode host response".into() } else { format!("{e} in {}", crate::util::js_slice_prefix(&text, 200)) } })
     }
 
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
@@ -146,8 +156,22 @@ impl Api {
         #[derive(Deserialize)]
         struct R {
             host: AgentHost,
+            #[serde(default, rename = "hostSecret")]
+            host_secret: Option<String>,
         }
-        Ok(self.post::<R>("/hosts/register", json!({ "name": name, "platform": platform, "agents": agents })).await?.host)
+        let registered = self.post::<R>("/hosts/register", json!({ "name": name, "platform": platform, "agents": agents })).await?;
+        *self.host_credentials.lock().unwrap() = registered.host_secret.map(|secret| (registered.host.id.clone(), secret));
+        Ok(registered.host)
+    }
+
+    /// Only this call carries the registration capability; ordinary task requests never do.
+    pub async fn additional_mcp_servers(&self) -> Result<Vec<super::types::HttpMcpServer>, ApiError> {
+        #[derive(Deserialize)]
+        struct Connections { servers: Vec<super::types::HttpMcpServer> }
+        let credentials = self.host_credentials.lock().unwrap().clone().ok_or_else(|| ApiError {
+            status: None, code: "host_only".into(), message: "Host registration has no MCP capability".into(),
+        })?;
+        Ok(self.request_with_host::<Connections>(reqwest::Method::GET, "/hosts/mcp-servers", None, None, Some(credentials)).await?.servers)
     }
 
     pub async fn heartbeat(&self, host_id: &str, agents: &[AgentAvailability], running: &[String]) -> Result<Vec<String>, ApiError> {
@@ -252,6 +276,7 @@ pub(crate) mod fake {
         pub url: String,
         /// Each request as its method and path ("POST /api/hosts/register") and its body.
         pub seen: Arc<Mutex<Vec<(String, String)>>>,
+        pub headers: Arc<Mutex<Vec<(String, String)>>>,
     }
 
     impl Engine {
@@ -266,10 +291,11 @@ pub(crate) mod fake {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let (record, answer) = (seen.clone(), Arc::new(answer));
+        let headers = Arc::new(Mutex::new(Vec::new()));
+        let (record, record_headers, answer) = (seen.clone(), headers.clone(), Arc::new(answer));
         tokio::spawn(async move {
             while let Ok((mut stream, _)) = listener.accept().await {
-                let (record, answer) = (record.clone(), answer.clone());
+                let (record, record_headers, answer) = (record.clone(), record_headers.clone(), answer.clone());
                 tokio::spawn(async move {
                     let mut raw = Vec::new();
                     let mut chunk = [0u8; 4096];
@@ -295,6 +321,7 @@ pub(crate) mod fake {
                     let route = head.lines().next().and_then(|l| l.rsplit_once(' ')).map(|(route, _)| route.to_string()).unwrap_or_default();
                     let body = String::from_utf8_lossy(&raw[body_at..body_at + length]).into_owned();
                     record.lock().unwrap().push((route.clone(), body.clone()));
+                    record_headers.lock().unwrap().push((route.clone(), head));
                     let (status, reply) = answer(&route, &body);
                     let head = format!("HTTP/1.1 {status} -\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reply.len());
                     let _ = stream.write_all(format!("{head}{reply}").as_bytes()).await;
@@ -302,7 +329,7 @@ pub(crate) mod fake {
                 });
             }
         });
-        Engine { url, seen }
+        Engine { url, seen, headers }
     }
 }
 
@@ -435,5 +462,53 @@ mod tests {
         // A local engine keeps its port in the socket address, and a token-less client asks for no token.
         assert_eq!(Api::new("http://127.0.0.1:4321", None).ws_url(), "ws://127.0.0.1:4321/ws");
         assert_eq!(Api::new("http://127.0.0.1:4321", None).token(), None);
+    }
+}
+
+#[cfg(test)]
+mod host_capability_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn only_the_mcp_credentials_request_sends_the_host_capability() {
+        let engine = fake::engine(|route, _| match route {
+            "POST /api/hosts/register" => (200, r#"{"host":{"id":"host_1","name":"test"},"hostSecret":"host-only-secret"}"#.into()),
+            "GET /api/hosts/mcp-servers" => (200, r#"{"servers":[{"id":"test","url":"https://mcp.example.test/mcp","token":"test-token"}]}"#.into()),
+            _ => (200, "{}".into()),
+        }).await;
+        let api = Api::new(&engine.url, Some("sct_test"));
+        api.register_host("test", "test", &[]).await.unwrap();
+        assert_eq!(api.additional_mcp_servers().await.unwrap().len(), 1);
+        let _: Value = api.get("/ordinary").await.unwrap();
+        for (route, head) in engine.headers.lock().unwrap().iter() {
+            let head = head.to_ascii_lowercase();
+            if route == "GET /api/hosts/mcp-servers" {
+                assert!(head.contains("x-scarlet-host-id: host_1"));
+                assert!(head.contains("x-scarlet-host-secret: host-only-secret"));
+            } else {
+                assert!(!head.contains("x-scarlet-host-secret"));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn old_engines_and_lost_capabilities_leave_scarlet_available() {
+        let engine = fake::engine(|route, _| match route {
+            "POST /api/hosts/register" => (200, r#"{"host":{"id":"host_1","name":"test"}}"#.into()),
+            _ => (200, "{}".into()),
+        }).await;
+        let api = Api::new(&engine.url, Some("sct_test"));
+        api.register_host("test", "test", &[]).await.unwrap();
+        assert!(api.additional_mcp_servers().await.is_err());
+        let _: Value = api.get("/ordinary").await.unwrap();
+        assert_eq!(engine.seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn malformed_registration_is_not_in_the_error_message() {
+        let engine = fake::engine(|_, _| (200, r#"{"hostSecret":"host-only-secret","host":null}"#.into())).await;
+        let api = Api::new(&engine.url, Some("sct_test"));
+        let error = api.register_host("test", "test", &[]).await.unwrap_err();
+        assert!(!error.to_string().contains("host-only-secret"));
     }
 }

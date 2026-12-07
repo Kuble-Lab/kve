@@ -23,7 +23,7 @@ import { codexHomeDir } from "./runners/codex.js";
 import { geminiDir } from "./runners/geminiAcp.js";
 import { addUsage } from "./runners/usage.js";
 import { errMsg, mcpEnv, nodeExecutable, resolveMcpCliPath } from "./runners/spawn.js";
-import { DEFAULT_STALL_MS, isAuthError, plainAuthError, type McpSpec, type RunAgentFn, type RunAgentResult, type RunnerEvent, type Workspace } from "./runners/types.js";
+import { DEFAULT_STALL_MS, isAuthError, plainAuthError, type McpSpec, type HttpMcpServer, type RunAgentFn, type RunAgentResult, type RunnerEvent, type Workspace } from "./runners/types.js";
 import { promptTimeLimit, stalledReason, timedOutReason } from "./runLimits.js";
 import { claudeConfigDir, pruneTaskDirs, removeClaudeSessions, removeControlFiles, removeTokenFiles } from "./taskDirs.js";
 import { createEventForwarder, createLiveUsageReporter } from "./taskReports.js";
@@ -129,6 +129,8 @@ interface Delivery {
 export class AgentHost {
   private readonly client: ScarletClient;
   private config: AgentConfig;
+  /** Registration capability, held only by this host, never in config or a runner environment. */
+  private hostSecret?: string;
   private readonly opts: HostOptions;
   private readonly log: (msg: string) => void;
   private agents: AgentAvailability[] = [];
@@ -321,7 +323,8 @@ export class AgentHost {
 
   private async register(): Promise<void> {
     const name = this.config.name ?? "scarlet-agent";
-    const { host } = await this.client.registerHost({ name, platform: `${platform()} ${release()}`, agents: this.agents });
+    const { host, hostSecret } = await this.client.registerHost({ name, platform: `${platform()} ${release()}`, agents: this.agents });
+    this.hostSecret = hostSecret;
     if (host.id !== this.config.hostId) {
       this.config = { ...this.config, hostId: host.id };
       await this.opts.saveConfig?.(this.config);
@@ -1066,6 +1069,16 @@ export class AgentHost {
         SCARLET_WORKDIR: artifacts,
       }),
     };
+    if (workspace) {
+      try {
+        if (!this.hostSecret || !this.config.hostId) throw new Error("Host registration has no MCP capability");
+        mcp.additionalServers = (await this.client.request<{ servers: HttpMcpServer[] }>("GET", "/hosts/mcp-servers", undefined, {
+          headers: { "X-Scarlet-Host-Id": this.config.hostId, "X-Scarlet-Host-Secret": this.hostSecret },
+        })).servers;
+      } catch {
+        this.log("additional MCP connections unavailable; continuing with Scarlet");
+      }
+    }
     return { systemPrompt, instruction, resumeSession, extendedCacheTtl, plan, refusedTool, workspace, promptWithoutShell, cwd, mcp };
   }
 }

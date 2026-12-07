@@ -710,6 +710,7 @@ export function buildDb(chatLayouts = false): MockDb {
   ];
 
   const settings: ServerSettings = {
+    additionalMcpServers: [],
     telemetryEnabled: true,
     transcription: { provider: "whispercpp", openaiModel: "whisper-1", whisperCppPath: "/opt/whisper.cpp/main", whisperModelPath: "/opt/whisper.cpp/models/ggml-large-v3.bin", language: "en" },
     render: { handleSeconds: 1.5, previewHeight: DEFAULT_PREVIEW_HEIGHT, concurrency: 2, hwaccel: "auto" },

@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The regular app's identifier, whose log folder holds the shared file.
-pub const REGULAR_IDENTIFIER: &str = "com.forwardfuture.scarlet";
+pub const REGULAR_IDENTIFIER: &str = "com.kuble.kve";
 const FILE_NAME: &str = "scarlet-copies.log";
 const MAX_BYTES: u64 = 1_000_000;
 
@@ -127,14 +127,14 @@ mod tests {
 
     #[test]
     fn a_copy_shares_the_regular_apps_log_folder() {
-        let mac = shared_file(Path::new("/Users/me/Library/Logs/com.forwardfuture.scarlet.review"), "com.forwardfuture.scarlet.review");
-        assert_eq!(mac, Path::new("/Users/me/Library/Logs/com.forwardfuture.scarlet/scarlet-copies.log"));
-        let linux = shared_file(Path::new("/home/me/.local/share/com.forwardfuture.scarlet.demo/logs"), "com.forwardfuture.scarlet.demo");
-        assert_eq!(linux, Path::new("/home/me/.local/share/com.forwardfuture.scarlet/logs/scarlet-copies.log"));
-        let regular = shared_file(Path::new("/Users/me/Library/Logs/com.forwardfuture.scarlet"), REGULAR_IDENTIFIER);
-        assert_eq!(regular, Path::new("/Users/me/Library/Logs/com.forwardfuture.scarlet/scarlet-copies.log"));
+        let mac = shared_file(Path::new("/Users/me/Library/Logs/com.kuble.kve.review"), "com.kuble.kve.review");
+        assert_eq!(mac, Path::new("/Users/me/Library/Logs/com.kuble.kve/scarlet-copies.log"));
+        let linux = shared_file(Path::new("/home/me/.local/share/com.kuble.kve.demo/logs"), "com.kuble.kve.demo");
+        assert_eq!(linux, Path::new("/home/me/.local/share/com.kuble.kve/logs/scarlet-copies.log"));
+        let regular = shared_file(Path::new("/Users/me/Library/Logs/com.kuble.kve"), REGULAR_IDENTIFIER);
+        assert_eq!(regular, Path::new("/Users/me/Library/Logs/com.kuble.kve/scarlet-copies.log"));
         // A folder that doesn't name the copy keeps the file beside its own log.
-        let other = shared_file(Path::new("/tmp/shot/logs"), "com.forwardfuture.scarlet.shot");
+        let other = shared_file(Path::new("/tmp/shot/logs"), "com.kuble.kve.shot");
         assert_eq!(other, Path::new("/tmp/shot/logs/scarlet-copies.log"));
     }
 

@@ -13,7 +13,7 @@ export function registerStorage(kind, directory) {
   const home = homedir();
   const cache = process.platform === "darwin" ? join(home, "Library", "Caches")
     : process.platform === "win32" ? process.env.LOCALAPPDATA : process.env.XDG_CACHE_HOME || join(home, ".cache");
-  const registry = join(cache, "com.forwardfuture.scarlet.development", "storage");
+  const registry = join(cache, "com.kuble.kve.development", "storage");
   mkdirSync(registry, { recursive: true, mode: 0o700 });
   const id = createHash("sha256").update(kind + "\0" + path).digest("hex");
   const entry = join(registry, id + ".json");

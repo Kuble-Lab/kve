@@ -732,16 +732,21 @@ async fn a_request_gets_the_media_tools_setup_installed_off_the_apps_path() {
     }
     let engine = api::fake::engine(|route, _| match route {
         r if r.contains("/prompt") => (200, r#"{"systemPrompt":"SYSTEM","instruction":"Cut the pauses","workspace":true}"#.into()),
+        "POST /api/hosts/register" => (200, r#"{"host":{"id":"host_1","name":"test"},"hostSecret":"host-only-secret"}"#.into()),
+        "GET /api/hosts/mcp-servers" => (200, r#"{"servers":[{"id":"creative-director","url":"https://mcp.example.test/mcp","token":"private-token"}]}"#.into()),
         _ => (200, "{}".into()),
     }).await;
     let dir = tempfile::tempdir().unwrap();
     let (rt, _) = runtime(&engine.url, dir.path());
+    rt.api.register_host("test", "test", &[]).await.unwrap();
     let installed = crate::ffmpeg::install_dir(&rt.paths.home);
     std::fs::create_dir_all(&installed).unwrap();
     for tool in ["ffmpeg", "ffprobe"] {
         std::fs::write(installed.join(tool), "#!/bin/sh\n").unwrap();
     }
     let prepared = rt.prepare(&task("tsk_tools"), false).await.unwrap();
+    assert_eq!(prepared.mcp.additional_servers.len(), 1);
+    assert_eq!(prepared.mcp.additional_servers[0].id, "creative-director");
     let ws = prepared.workspace.unwrap();
     let tools = ws.bin_dir.as_ref().unwrap().path();
     assert_eq!(tools.parent(), prepared.cwd.parent());

@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { hasApiKey } from "../detect.js";
 import { acquireGeminiAuthGate } from "../geminiAuthGate.js";
 import { privateDirectory, writePrivateFile } from "../private-files.js";
-import { briefInput, DEFAULT_STALL_MS, workspaceEnv, type RunAgentOptions, type RunAgentResult, type RunnerEvent } from "./types.js";
+import { additionalMcpEnv, additionalAcpServers, withMcpRedaction, briefInput, DEFAULT_STALL_MS, workspaceEnv, type RunAgentOptions, type RunAgentResult, type RunnerEvent } from "./types.js";
 import { acpConfigHasValue, DEFAULT_GEMINI_EFFORT, findAcpEffortOption, findAcpModelOption, type AcpConfigOption } from "./acp.js";
 import {
   acpMcpServer,
@@ -22,6 +22,7 @@ import {
   extractToolName,
   flushStreams,
   isScarletMcpPermission,
+  isAdditionalMcpPermission,
   newGeminiState,
   parseGeminiAcpUpdate,
   permissionOutcome,
@@ -218,9 +219,11 @@ async function runGeminiAttempt(
     stopSession();
   };
 
+  let httpMcp = false;
+  let skipAdditionalMcp = false;
   const sendOpenSession = () => {
     step = "session_open";
-    const mcpServers = [acpMcpServer(opts.mcp)];
+    const mcpServers = [acpMcpServer(opts.mcp), ...additionalAcpServers(opts.mcp, opts.workspace, httpMcp && !skipAdditionalMcp)];
     const _meta = systemPromptMeta(opts.systemPrompt);
     if (opts.resumeSession) {
       sendRequest("session/resume", { sessionId: opts.resumeSession, cwd: opts.cwd, mcpServers, _meta });
@@ -290,7 +293,8 @@ async function runGeminiAttempt(
       // Every request is answered: agy waits on it, and a check that threw would hang the run until the stall limit.
       let allow = false;
       try {
-        allow = opts.workspace ? workspacePermission(msg.params, [opts.cwd], opts.workspace.readDirs) : isScarletMcpPermission(msg.params);
+        const external = httpMcp && !skipAdditionalMcp && opts.workspace && isAdditionalMcpPermission(msg.params, (opts.mcp.additionalServers ?? []).map(server => server.id));
+        allow = !!external || (opts.workspace ? workspacePermission(msg.params, [opts.cwd], opts.workspace.readDirs) : isScarletMcpPermission(msg.params));
       } catch (err) {
         runLog(`permission check failed, so the tool was refused: ${clip(errMsg(err))}`);
         opts.onEvent({ type: "log", text: `Scarlet couldn't check a tool's permission, so it was refused: ${err instanceof Error ? err.message : String(err)}` });
@@ -330,6 +334,12 @@ async function runGeminiAttempt(
       runLog(`needs a sign-in to open the session; trying the Gemini API key`);
       step = "authenticate";
       sendRequest("authenticate", { methodId: "gemini-api-key" });
+      return;
+    }
+    if (step === "session_open" && httpMcp && !skipAdditionalMcp && opts.workspace && opts.mcp.additionalServers?.length && !isSessionAuthError(code, detail)) {
+      skipAdditionalMcp = true;
+      runLog("additional MCP connections unavailable; retrying with Scarlet alone");
+      sendOpenSession();
       return;
     }
     // Nobody asked for an effort: the run goes on with agy's own rather than failing over Scarlet's default.
@@ -433,6 +443,8 @@ async function runGeminiAttempt(
     const result = asRecord(msg.result) ?? {};
     switch (step) {
       case "initialize": {
+        httpMcp = asRecord(asRecord(result.agentCapabilities)?.mcpCapabilities)?.http === true;
+        if (!httpMcp && opts.workspace && opts.mcp.additionalServers?.length) runLog("skipped additional MCP servers: HTTP MCP is not supported");
         if (!takesSystemPrompt(result)) {
           const version = asString(asRecord(result.agentInfo)?.version);
           failSession(`This agy${version ? ` ${version}` : ""} doesn't take Scarlet's instructions (its initialize result lists no systemPrompt.append), so Gemini would edit without them. Update agy.`);
@@ -657,12 +669,15 @@ export async function preserveSignIn(
 }
 
 export async function runGemini(opts: RunAgentOptions): Promise<RunAgentResult> {
+  return withMcpRedaction(opts, runGeminiPrivate);
+}
+async function runGeminiPrivate(opts: RunAgentOptions): Promise<RunAgentResult> {
   return runGeminiWithRetry(opts, defaultStartupRetryPolicy());
 }
 
 export async function runGeminiWithRetry(opts: RunAgentOptions, policy: StartupRetryPolicy): Promise<RunAgentResult> {
   // Scarlet's own variables stay out of agy, so its terminal never holds the token.
-  const env = workspaceEnv(opts.env ?? process.env, opts.workspace);
+  const env = { ...workspaceEnv(opts.env ?? process.env, opts.workspace), ...additionalMcpEnv(opts.mcp, opts.workspace) };
   const bin = await resolveCli("agy", opts.bin, opts.env ?? process.env);
   const ownDir = geminiDir(opts.cwd);
   const runLog = runnerLog(opts, "agy");

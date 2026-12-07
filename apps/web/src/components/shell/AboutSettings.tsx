@@ -16,7 +16,7 @@ export function AboutSettings() {
         <div className="about-identity">
           <img src={appIcon} width={72} height={72} alt="" />
           <div>
-            <h2>Scarlet</h2>
+            <h2>Kuble Video Editor (based on Scarlet)</h2>
             <dl>
               <div><dt>Version</dt><dd>{__SCARLET_VERSION__}</dd></div>
               {__SCARLET_REVISION__ && (
@@ -34,7 +34,7 @@ export function AboutSettings() {
           <section className="card about-telemetry" aria-labelledby="telemetry-heading">
             <h2 id="telemetry-heading">Usage telemetry</h2>
             <TelemetrySwitch />
-            <p>Scarlet releases send usage reports to PostHog in the US by default. We use them to see how often installations edit, whether editors return or export, and how they review Scarlet’s changes.</p>
+            <p>Kuble Video Editor sends no usage reports by default. Reporting is available only when the build operator sets SCARLET_POSTHOG_KEY and you leave usage reporting on.</p>
             <details className="about-disclosure">
               <summary>What Scarlet sends<Icon name="chevron" size={12} /></summary>
               <div className="about-telemetry-details">

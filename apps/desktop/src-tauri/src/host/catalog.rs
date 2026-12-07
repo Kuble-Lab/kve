@@ -190,7 +190,7 @@ impl McpLauncher {
             env.insert("SCARLET_MODEL".into(), m.to_string());
         }
         env.insert("SCARLET_WORKDIR".into(), work_dir.to_string());
-        McpSpec { command: self.program.clone(), args, env }
+        McpSpec { additional_servers: vec![], command: self.program.clone(), args, env }
     }
 }
 
