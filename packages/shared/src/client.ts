@@ -697,7 +697,7 @@ export class ScarletClient extends ClientTransport {
 
   // Agent hosts
   registerHost(body: { name: string; platform: string; agents: AgentHost["agents"] }) {
-    return this.post<{ host: AgentHost }>("/hosts/register", body);
+    return this.post<{ host: AgentHost; hostSecret?: string }>("/hosts/register", body);
   }
   heartbeat(hostId: string, agents: AgentHost["agents"], running?: string[], signal?: AbortSignal) {
     return this.request<{ cancelled?: string[] }>("POST", `/hosts/${hostId}/heartbeat`, { agents, running }, { signal });

@@ -422,3 +422,17 @@ fn names_a_cli_in_the_log_by_its_task_program_and_process() {
     assert_eq!(log_name("C:\\npm\\codex.cmd", 7, None), if cfg!(windows) { "codex (pid 7)" } else { "C:\\npm\\codex (pid 7)" });
     assert_eq!(log_name("npm", 9, None), "npm (pid 9)");
 }
+
+#[test]
+fn a_child_environment_never_contains_the_host_capability() {
+    let env = HashMap::from([
+        ("SCARLET_HOST_SECRET".into(), "host-secret".into()),
+        ("scarlet_host_secret".into(), "other-secret".into()),
+        ("SCARLET_TASK".into(), "task_test".into()),
+    ]);
+    let spec = spawn_spec("unused", &[], &env);
+    let cmd = build_command(&spec, None, &env);
+    let child_env: Vec<_> = cmd.as_std().get_envs().collect();
+    assert_eq!(child_env.len(), 1);
+    assert_eq!(child_env[0], (std::ffi::OsStr::new("SCARLET_TASK"), Some(std::ffi::OsStr::new("task_test"))));
+}

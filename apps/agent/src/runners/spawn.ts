@@ -133,7 +133,8 @@ export function spawnLines(file: string, args: string[], opts: SpawnLinesOptions
   const spec = runnerSpec(file, args, opts.env);
   const child = spawn(spec.file, spec.args, {
     cwd: opts.cwd,
-    env: { ...opts.env, ...CLI_TELEMETRY_OFF },
+    // Defence in depth if a caller ever puts a host credential in its environment.
+    env: { ...Object.fromEntries(Object.entries(opts.env).filter(([key]) => key.toUpperCase() !== "SCARLET_HOST_SECRET")), ...CLI_TELEMETRY_OFF },
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
     detached: process.platform !== "win32", // own process group, including tool subprocesses

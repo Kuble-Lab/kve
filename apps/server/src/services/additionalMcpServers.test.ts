@@ -40,7 +40,13 @@ it("stores encrypted owner-only tokens separately and returns only their presenc
     expect(await response.text()).not.toContain(secret);
   }
   expect((await request("/hosts/mcp-servers", editorToken(app.ctx))).status).toBe(403);
-  const host = await request("/hosts/mcp-servers", accessToken(app.ctx));
+  expect((await request("/hosts/mcp-servers", accessToken(app.ctx))).status).toBe(403);
+  const registration = await request("/hosts/register", accessToken(app.ctx), "POST", { name: "test", platform: "test", agents: [] });
+  const { host: registered, hostSecret } = await registration.json();
+  const host = await app.app.request("/api/hosts/mcp-servers", { headers: {
+    Authorization: `Bearer ${accessToken(app.ctx)}`, "X-Scarlet-Host-Id": registered.id, "X-Scarlet-Host-Secret": hostSecret,
+  } });
+  expect(host.status).toBe(200);
   expect(host.headers.get("cache-control")).toBe("no-store");
   expect((await host.json()).servers[0].token).toBe(secret);
   expect((await request("/settings/mcp-servers", accessToken(app.ctx), "PUT", { servers: [] })).status).toBe(403);

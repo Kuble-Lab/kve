@@ -411,3 +411,11 @@ describe("spawnLines log", { timeout: 20_000 }, () => {
     expect((await node("console.log('ok')", { log: () => { throw new Error("full disk"); } }).done).code).toBe(0);
   });
 });
+
+it("never passes a host capability to a child process, including mixed-case environment keys", async () => {
+  const { lines, done } = node(`console.log(JSON.stringify(Object.keys(process.env).filter(k => k.toUpperCase() === 'SCARLET_HOST_SECRET')));console.log(process.env.SCARLET_TASK)`, {
+    env: { ...process.env, SCARLET_HOST_SECRET: "host-secret", scarlet_host_secret: "other-secret", SCARLET_TASK: "task_test" },
+  });
+  expect((await done).code).toBe(0);
+  expect(lines).toEqual(["[]", "task_test"]);
+});

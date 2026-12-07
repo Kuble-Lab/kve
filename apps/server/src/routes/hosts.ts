@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { accessToken, bearerToken } from "../auth.js";
 import { fromLinkedComputer } from "../devices/origin.js";
 import { requestAttempt } from "../services/taskAttempt.js";
@@ -18,11 +19,21 @@ const ONLINE_WINDOW_MS = 90_000;
 
 export function hostRoutes(ctx: Ctx) {
   const r = new Hono<AppEnv>();
+  // Engine-lifetime capabilities: never persisted on a host record or broadcast to the editor.
+  const hostSecrets = new Map<string, string>();
+  const localHostRequest = (request: Request) => !fromLinkedComputer() && !requestAttempt(request)
+    && bearerToken(request.headers.get("authorization") ?? undefined) === accessToken(ctx);
   r.get("/hosts/mcp-servers", (c) => {
-    if (fromLinkedComputer() || requestAttempt(c.req.raw) || bearerToken(c.req.header("authorization")) !== accessToken(ctx)) {
+    c.header("Cache-Control", "no-store");
+    const hostId = c.req.header("X-Scarlet-Host-Id");
+    const host = hostId ? ctx.repos.hosts.get(hostId) : undefined;
+    const expected = hostId ? hostSecrets.get(hostId) : undefined;
+    const candidate = Buffer.from(c.req.header("X-Scarlet-Host-Secret") ?? "");
+    const validSecret = expected !== undefined && candidate.length === Buffer.byteLength(expected)
+      && timingSafeEqual(candidate, Buffer.from(expected));
+    if (!localHostRequest(c.req.raw) || !host || host.userId !== c.var.user.id || !validSecret) {
       return c.json({ error: { code: "host_only", message: "MCP credentials are available only to this computer's agent host." } }, 403);
     }
-    c.header("Cache-Control", "no-store");
     return c.json({ servers: additionalMcpServersForHost(ctx) });
   });
 
@@ -60,7 +71,12 @@ export function hostRoutes(ctx: Ctx) {
       online: true,
       lastSeenAt: now(),
     });
-    return c.json({ host }, existing ? 200 : 201);
+    // Editor, task and linked-computer registrations never receive a credential.
+    if (!localHostRequest(c.req.raw)) return c.json({ host }, existing ? 200 : 201);
+    const hostSecret = randomBytes(32).toString("hex");
+    hostSecrets.set(host.id, hostSecret);
+    c.header("Cache-Control", "no-store");
+    return c.json({ host, hostSecret }, existing ? 200 : 201);
   });
 
   r.post("/hosts/:hostId/heartbeat", async (c) => {

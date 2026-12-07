@@ -73,7 +73,8 @@ pub fn build_command(spec: &SpawnSpec, cwd: Option<&Path>, env: &HashMap<String,
         cmd.current_dir(d);
     }
     cmd.env_clear();
-    cmd.envs(env);
+    // Host capabilities must never reach a CLI, MCP server or its shell descendants.
+    cmd.envs(env.iter().filter(|(key, _)| !key.eq_ignore_ascii_case("SCARLET_HOST_SECRET")));
     hide_console(&mut cmd);
     // Own process group, so stopping a run also stops what the CLI started.
     #[cfg(unix)]

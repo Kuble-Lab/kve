@@ -732,11 +732,13 @@ async fn a_request_gets_the_media_tools_setup_installed_off_the_apps_path() {
     }
     let engine = api::fake::engine(|route, _| match route {
         r if r.contains("/prompt") => (200, r#"{"systemPrompt":"SYSTEM","instruction":"Cut the pauses","workspace":true}"#.into()),
+        "POST /api/hosts/register" => (200, r#"{"host":{"id":"host_1","name":"test"},"hostSecret":"host-only-secret"}"#.into()),
         "GET /api/hosts/mcp-servers" => (200, r#"{"servers":[{"id":"creative-director","url":"https://mcp.example.test/mcp","token":"private-token"}]}"#.into()),
         _ => (200, "{}".into()),
     }).await;
     let dir = tempfile::tempdir().unwrap();
     let (rt, _) = runtime(&engine.url, dir.path());
+    rt.api.register_host("test", "test", &[]).await.unwrap();
     let installed = crate::ffmpeg::install_dir(&rt.paths.home);
     std::fs::create_dir_all(&installed).unwrap();
     for tool in ["ffmpeg", "ffprobe"] {

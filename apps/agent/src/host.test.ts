@@ -58,6 +58,9 @@ interface Srv {
   refusedTool?: string;
   /** The engine launches this run with the harness's own tools (`workspace`). */
   workspace?: boolean;
+  hostSecret?: string;
+  mcpDenied?: boolean;
+  mcpRequests?: number;
   mcpServers?: Array<{ id: string; url: string; token?: string }>;
   /** Optional custom prompt response hook for multi-task host tests. */
   onPrompt?: (id: string, query: Record<string, string>) => unknown;
@@ -70,7 +73,7 @@ async function startServer(questionFailures = 0): Promise<Srv> {
   state.skills = [
     { id: "s1", name: "first-cut-dialogue", description: "First cut", content: "---\nname: first-cut-dialogue\n---\n# First cut\nDo it.", scope: "team", ownerId: null, projectId: null, agents: [], enabled: true, version: 1 },
   ];
-  const srv: Srv = { server: null!, events: new EventEmitter(), taskEvents: [], completes: [], claims: [], queue: [{ ...task }], prompts: [], questions: [], failNext: {}, taskState: "running" };
+  const srv: Srv = { server: null!, events: new EventEmitter(), taskEvents: [], completes: [], claims: [], queue: [{ ...task }], prompts: [], questions: [], failNext: {}, taskState: "running", hostSecret: "host-only-secret" };
   state.extra = (req, res) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -83,9 +86,15 @@ async function startServer(questionFailures = 0): Promise<Srv> {
       delete srv.failNext[route];
       return send(status, { error: { code: status === 404 ? "not_found" : "unavailable", message: `${route} refused` } });
     };
-    if (req.method === "GET" && req.path === "/hosts/mcp-servers" && srv.mcpServers) return send(200, { servers: srv.mcpServers });
+    if (req.method === "GET" && req.path === "/hosts/mcp-servers" && srv.mcpServers) {
+      srv.mcpRequests = (srv.mcpRequests ?? 0) + 1;
+      expect(req.headers["x-scarlet-host-id"]).toBe("host_1");
+      expect(req.headers["x-scarlet-host-secret"]).toBe("host-only-secret");
+      return srv.mcpDenied ? send(403, { error: { code: "host_only", message: "Register again" } }) : send(200, { servers: srv.mcpServers });
+    }
+    expect(req.headers).not.toHaveProperty("x-scarlet-host-secret");
     if (req.method === "POST" && req.path === "/hosts/register") {
-      return send(200, { host: { id: "host_1", userId: "u1", name: (req.body as { name: string }).name, platform: "test", agents: (req.body as { agents: unknown }).agents, online: true } });
+      return send(200, { hostSecret: srv.hostSecret, host: { id: "host_1", userId: "u1", name: (req.body as { name: string }).name, platform: "test", agents: (req.body as { agents: unknown }).agents, online: true } });
     }
     if (req.method === "POST" && /^\/hosts\/host_1\/heartbeat$/.test(req.path)) return failed("heartbeat") || send(200, {});
     if (req.method === "POST" && req.path === "/projects/prj_test/tasks") return send(201, { task: { ...task, state: "queued" } });
@@ -660,8 +669,10 @@ describe("AgentHost", { timeout: 30_000 }, () => {
     const bin = await mkdtemp(join(tmpdir(), "scarlet-host-bin-"));
     onTestFinished(() => rm(bin, { recursive: true, force: true }));
     await writeFile(join(bin, "ffmpeg"), "#!/bin/sh\n", { mode: 0o755 });
-    for (const workspace of [true, false]) {
+    for (const [workspace, missingSecret, denied] of [[true, false, false], [false, false, false], [true, true, false], [true, false, true]]) {
       const srv = await startServer();
+      if (missingSecret) srv.hostSecret = undefined;
+      srv.mcpDenied = denied;
       srv.workspace = workspace;
       srv.mcpServers = [{ id: "creative-director", url: "https://mcp.example.test/mcp", token: "private-token" }];
       const seen: RunAgentOptions[] = [];
@@ -673,7 +684,11 @@ describe("AgentHost", { timeout: 30_000 }, () => {
       }, undefined, { env: { PATH: bin, SCARLET_CHROME: "" } });
       await startHostAndWait(host, once(srv.events, "complete", { signal }));
       if (!workspace) { expect(seen[0]!.workspace).toBeUndefined(); expect(seen[0]!.mcp.additionalServers).toBeUndefined(); continue; }
-      expect(seen[0]!.mcp.additionalServers).toEqual(srv.mcpServers);
+      expect(JSON.stringify(seen[0])).not.toContain("host-only-secret");
+      if (missingSecret || denied) {
+        expect(seen[0]!.mcp.additionalServers).toBeUndefined();
+        expect(srv.mcpRequests ?? 0).toBe(missingSecret ? 0 : 1);
+      } else expect(seen[0]!.mcp.additionalServers).toEqual(srv.mcpServers);
       const ws = seen[0]!.workspace!;
       expect(dirname(ws.binDir!)).toBe(dirname(seen[0]!.cwd));
       expect(ws.readDirs).toEqual(expect.arrayContaining([ws.binDir, bin]));
@@ -1601,3 +1616,47 @@ it("retries undelivered completions with backoff after transient outages and inc
   expect(completeAttempts).toBe(4);
   expect(receivedBody).toMatchObject({ state: "done", summary: "Finished cut.", sessionId: "sess_retry_1" });
 }, 15_000);
+
+it("keeps the registration capability private and falls back to Scarlet without socket fixtures", async () => {
+  for (const mode of ["enabled", "missing", "restarted", "side-check"]) {
+    const hostSecret = "in-memory-host-secret";
+    const calls: string[] = [], logs: string[] = [];
+    const saved: AgentConfig[] = [];
+    const runs: RunAgentOptions[] = [];
+    let current: Task = { ...task, state: "running", hostId: "host_1", startedAt: "2026-12-07T10:00:00.000Z" };
+    const client = new ScarletClient({ baseUrl: "https://fixture.test", token: "workspace-token", fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      calls.push(path);
+      const headers = new Headers(init?.headers);
+      if (path === "/api/hosts/mcp-servers") {
+        expect(headers.get("X-Scarlet-Host-Id")).toBe("host_1");
+        expect(headers.get("X-Scarlet-Host-Secret")).toBe(hostSecret);
+        expect(headers.get("Authorization")).toBe("Bearer workspace-token");
+        return mode === "restarted"
+          ? Response.json({ error: { code: "host_only", message: "Register again" } }, { status: 403 })
+          : Response.json({ servers: [{ id: "extra", url: "https://mcp.example.test/mcp", token: "extra-token" }] });
+      }
+      expect(headers.has("X-Scarlet-Host-Secret")).toBe(false);
+      if (path === "/api/hosts/register") return Response.json({ host: { id: "host_1" }, ...(mode !== "missing" && { hostSecret }) });
+      if (path.endsWith("/prompt")) return Response.json({ systemPrompt: "SYSTEM", instruction: "Edit", workspace: mode !== "side-check" });
+      if (path.endsWith("/complete")) current = { ...current, state: "done" };
+      return Response.json({ task: current, events: [] });
+    } });
+    const host = new AgentHost({ client, config: { server: "https://fixture.test", token: "workspace-token" },
+      workRoot, mcpCliPath: "fixture-mcp", detect: async () => [], env: { PATH: "", SCARLET_CHROME: "" },
+      saveConfig: async config => { saved.push(config); }, log: line => { logs.push(line); },
+      runner: async options => { runs.push(options); return { ok: true, summary: "Done" }; },
+    });
+    try {
+      expect((await host.runOne(task.projectId, { instruction: "Edit", agent: "claude" })).state).toBe("done");
+      expect(runs).toHaveLength(1);
+      expect(JSON.stringify(runs)).not.toContain(hostSecret);
+      expect(JSON.stringify(saved)).not.toContain(hostSecret);
+      expect(logs.join("\n")).not.toContain(hostSecret);
+      expect(runs[0]!.mcp.env.SCARLET_TOKEN).toBe("workspace-token");
+      if (mode === "enabled") expect(runs[0]!.mcp.additionalServers).toHaveLength(1);
+      else expect(runs[0]!.mcp.additionalServers).toBeUndefined();
+      expect(calls.includes("/api/hosts/mcp-servers")).toBe(mode === "enabled" || mode === "restarted");
+    } finally { await host.stop(); }
+  }
+}, 30_000);
