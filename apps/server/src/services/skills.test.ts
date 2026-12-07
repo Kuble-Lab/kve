@@ -393,6 +393,26 @@ describe("the skills Scarlet comes with", () => {
     }
   });
 
+  it("loads storyboard dependencies only when selected and keeps the thumbnail lab independent", () => {
+    seedSkillList(app.ctx, BUNDLED_SKILLS);
+    const library = app.ctx.repos.skills.select();
+    for (const name of ["story-board", "thumbnail-lab"]) {
+      const skill = library.find(s => s.name === name)!;
+      expect(skill).toMatchObject({ enabled: true, source: "bundled", bundledName: name });
+      expect(assistantSkills([skill], [], true)[0]?.content).toContain("Read this workflow");
+      const prompt = assistantSkills(library, [skill.id], true);
+      expect(prompt.map(s => s.name)).toEqual(name === "story-board"
+        ? ["b-roll", "motion-graphics", "find-sources", "story-board"] : ["thumbnail-lab"]);
+      expect(prompt.at(-1)?.content).toBe(skill.content);
+    }
+    for (const name of ["b-roll", "motion-graphics", "talking-head", "short", "video-essay"]) {
+      const base = library.find(s => s.name === name)!;
+      const names = assistantSkills(library, [base.id], true).map(s => s.name);
+      expect(names, name).not.toContain("story-board");
+      expect(names, name).not.toContain("thumbnail-lab");
+    }
+  });
+
   it("gives a copy the editor hasn't edited the text a later release ships", () => {
     expect(seed(shipped)).toBe(1);
     // Turning a skill off or rewording its description isn't an edit of what it says.
@@ -777,7 +797,7 @@ describe("skills that the workflows replaced", () => {
   ].join("\n");
 
   it("ships the stock skills in skills/, and removes unedited copies of the rest on upgrade", async () => {
-    expect(app.ctx.repos.skills.select().map(skill => skill.name).sort()).toEqual(["add-captions", "b-roll", "clean-up-audio", "clips", "color-match", "commentary", "dialogue-pass", "even-levels", "find-sources", "fit-length", "frame-screen", "highlight-reel", "hook", "matt-talking-head", "motion-graphics", "multi-cam", "music-under-speech", "podcast", "product-demo", "punch-in", "short", "speed-through-waits", "split-edits", "sponsor-segue", "talking-head", "transitions", "tutorial", "video-essay", "vlog"]);
+    expect(app.ctx.repos.skills.select().map(skill => skill.name).sort()).toEqual(["add-captions", "b-roll", "clean-up-audio", "clips", "color-match", "commentary", "dialogue-pass", "even-levels", "find-sources", "fit-length", "frame-screen", "highlight-reel", "hook", "matt-talking-head", "motion-graphics", "multi-cam", "music-under-speech", "podcast", "product-demo", "punch-in", "short", "speed-through-waits", "split-edits", "sponsor-segue", "story-board", "talking-head", "thumbnail-lab", "transitions", "tutorial", "video-essay", "vlog"]);
     const stock = createSkill(app.ctx, null, { name: "smooth-audio-cuts", scope: "team", content: smoothing }, { source: "bundled" });
     const run = uses([stock.id]);
     app.ctx.repos.tasks.put({ ...run, state: "done" });
