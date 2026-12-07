@@ -72,7 +72,7 @@ fn resolve_paths(app: &tauri::AppHandle) -> anyhow::Result<(Paths, AppConfig)> {
 
 /// The isolated native demo: a development build under the demo's own identifier.
 pub(crate) fn is_demo(app: &tauri::AppHandle) -> bool {
-    cfg!(debug_assertions) && app.config().identifier == "com.forwardfuture.scarlet.demo"
+    cfg!(debug_assertions) && app.config().identifier == "com.kuble.kve.demo"
 }
 
 thread_local! {

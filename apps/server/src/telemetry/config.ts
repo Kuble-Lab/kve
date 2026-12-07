@@ -1,7 +1,7 @@
 import type { TelemetryChannel } from "@scarlet/shared";
 
-/** Public, write-only token for the Scarlet project in PostHog US Cloud. */
-export const DEFAULT_POSTHOG_KEY = "phc_xWw7KkqDL4iYF6fd4E4bm7WDNADN2AsAd5nzDUjh8d7N";
+/** KVE has no built-in telemetry destination. An operator can supply SCARLET_POSTHOG_KEY. */
+export const DEFAULT_POSTHOG_KEY = "";
 const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
 
 /** Kept in step with package.json by a test: the packaged engine is one file and can't read it at run time. */

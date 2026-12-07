@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod/v3";
+import { AdditionalMcpServersInput } from "@scarlet/shared";
 import type { AppEnv } from "../auth.js";
 import type { Ctx } from "../context.js";
 import { fromLinkedComputer } from "../devices/origin.js";
 import { badRequest, forbidden } from "../errors.js";
+import { additionalMcpServers, saveAdditionalMcpServers } from "../services/additionalMcpServers.js";
 import { settingsLine } from "../services/machine.js";
 import { sampleProjectThreadId } from "../services/sampleProject.js";
 import { PROJECT_EDIT_KINDS } from "../services/tasks.js";
@@ -38,6 +40,18 @@ async function transcriptionIssue(ctx: Ctx): Promise<string> {
 export function settingsRoutes(ctx: Ctx) {
   const r = new Hono<AppEnv>();
 
+  r.get("/settings/mcp-servers", (c) => {
+    if (fromLinkedComputer()) throw forbidden("MCP connections are configured on that computer.");
+    return c.json({ servers: additionalMcpServers(ctx) });
+  });
+  r.put("/settings/mcp-servers", async (c) => {
+    if (!c.var.editor || fromLinkedComputer()) throw forbidden("Configure MCP connections in this computer's editor.");
+    const body = await jsonBody(c, z.object({ servers: z.unknown() }));
+    const parsed = AdditionalMcpServersInput.safeParse(body.servers);
+    if (!parsed.success) throw badRequest("invalid_mcp_servers", "Choose valid unique MCP names and HTTPS URLs; scarlet is reserved.");
+    return c.json({ servers: saveAdditionalMcpServers(ctx, parsed.data) });
+  });
+
   r.get("/settings", async (c) => {
     const raw = ctx.settings();
     // Local folder paths stay on this computer and never cross a peer link.
@@ -59,6 +73,7 @@ export function settingsRoutes(ctx: Ctx) {
 
   r.patch("/settings", async (c) => {
     const patch = await jsonBody(c, z.record(z.unknown()));
+    if ("additionalMcpServers" in patch) throw badRequest("mcp_settings_route", "Use the MCP connections settings to change servers.");
     if ("dialogue" in patch) throw badRequest("dialogue_settings_moved", "Dialogue preferences are in your skills now: edit the one that guides the dialogue pass.");
     if ("remoteVideoFolders" in patch) {
       if (patch.remoteVideoFolders === null) {

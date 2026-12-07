@@ -2,7 +2,7 @@
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { writePrivateFile } from "../private-files.js";
-import { briefInput, COMPACTED, COMPACTING, COMPACTION_ENDED, CONTROL_DIR, DEFAULT_STALL_MS, isAuthError, isQuestionTool, nextPlanEvent, prettyToolName, questionText, toolCallTarget, workspaceEnv, type RunAgentOptions, type RunAgentResult, type RunnerEvent } from "./types.js";
+import { additionalMcpEnv, mcpTokenEnvVar, withMcpRedaction, briefInput, COMPACTED, COMPACTING, COMPACTION_ENDED, CONTROL_DIR, DEFAULT_STALL_MS, isAuthError, isQuestionTool, nextPlanEvent, prettyToolName, questionText, toolCallTarget, workspaceEnv, type RunAgentOptions, type RunAgentResult, type RunnerEvent } from "./types.js";
 import { earlyResult, exitError, jsonLine, resolveCli, runnerLog, spawnLines, tailSummary } from "./spawn.js";
 import { addUsage, claudeUsage, createUsageReporter, usageWithModel } from "./usage.js";
 import { reportSteps, stepsReport, stepTokensFromUsage, type StepsReport } from "./usageSteps.js";
@@ -28,6 +28,8 @@ const CLAUDE_WORKSPACE_ALLOWED = [...CLAUDE_WORKSPACE_TOOLS, "WebFetch(domain:*)
 const CLAUDE_TOOL_SEARCH = "ToolSearch";
 /** Credential stores and Scarlet's own data directories that a sandboxed shell must never read. */
 export const CLAUDE_SENSITIVE_DENY_READ = [
+  "~/Library/Application Support/com.kuble.kve/data",
+  "~/.local/share/com.kuble.kve/data",
   "~/.ssh",
   "~/.aws",
   "~/.gnupg",
@@ -320,8 +322,12 @@ export function buildClaudeCommand(
 ): ClaudeCommand {
   const mcpConfigPath = join(tmpDir, "mcp.json");
   const systemPath = join(tmpDir, "system.md");
-  const mcpConfig = { mcpServers: { scarlet: { command: opts.mcp.command, args: opts.mcp.args, env: opts.mcp.env } } };
+  const mcpConfig: { mcpServers: Record<string, unknown> } = { mcpServers: { scarlet: { command: opts.mcp.command, args: opts.mcp.args, env: opts.mcp.env } } };
   const ws = opts.workspace;
+  if (ws) for (const server of opts.mcp.additionalServers ?? []) {
+    mcpConfig.mcpServers[server.id] = { type: "http", url: server.url,
+      ...(server.token && { headers: { Authorization: `Bearer \${${mcpTokenEnvVar(server.id)}}` } }) };
+  }
   // A request's agent has Claude Code's own shell, file and web tools beside Scarlet's. Its shell runs in Claude Code's
   // sandbox, writing only in the task folder; it reaches any web address (`WebFetch(domain:*)` opens the sandbox's
   // proxy to every host), and reads nothing outside the task folder but the programs its links point at. The control
@@ -355,7 +361,7 @@ export function buildClaudeCommand(
     // agent's plan. A side check has only tool search.
     tools.join(","),
     "--allowedTools",
-    ["mcp__scarlet__*", CLAUDE_TOOL_SEARCH, ...(ws ? CLAUDE_WORKSPACE_ALLOWED : [])].join(","),
+    ["mcp__scarlet__*", ...(ws ? (opts.mcp.additionalServers ?? []).map(server => `mcp__${server.id}__*`) : []), CLAUDE_TOOL_SEARCH, ...(ws ? CLAUDE_WORKSPACE_ALLOWED : [])].join(","),
     "--append-system-prompt-file",
     systemPath,
     "--permission-mode",
@@ -447,6 +453,9 @@ function sandboxUnavailableFailure(stderr: string, result?: string): boolean {
 }
 
 export async function runClaude(opts: RunAgentOptions): Promise<RunAgentResult> {
+  return withMcpRedaction(opts, runClaudePrivate);
+}
+async function runClaudePrivate(opts: RunAgentOptions): Promise<RunAgentResult> {
   // Scarlet's own variables stay out of the run, so its shell never holds the token.
   let runOpts = opts;
   // Claude Code has no native OS sandbox on Windows; never expose an unsandboxed shell under `dontAsk`.
@@ -454,7 +463,7 @@ export async function runClaude(opts: RunAgentOptions): Promise<RunAgentResult> 
     const told = await runOpts.promptWithoutShell?.().catch(() => undefined);
     runOpts = { ...runOpts, workspace: undefined, ...(told && { systemPrompt: told.systemPrompt, instruction: told.instruction }) };
   }
-  const env = workspaceEnv(runOpts.env ?? process.env, runOpts.workspace);
+  const env = { ...workspaceEnv(runOpts.env ?? process.env, runOpts.workspace), ...additionalMcpEnv(runOpts.mcp, runOpts.workspace) };
   const bin = await resolveCli("claude", runOpts.bin, runOpts.env ?? process.env);
   const tmpDir = join(runOpts.cwd, CONTROL_DIR);
   await mkdir(tmpDir, { recursive: true });

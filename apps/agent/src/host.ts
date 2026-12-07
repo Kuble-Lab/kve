@@ -23,7 +23,7 @@ import { codexHomeDir } from "./runners/codex.js";
 import { geminiDir } from "./runners/geminiAcp.js";
 import { addUsage } from "./runners/usage.js";
 import { errMsg, mcpEnv, nodeExecutable, resolveMcpCliPath } from "./runners/spawn.js";
-import { DEFAULT_STALL_MS, isAuthError, plainAuthError, type McpSpec, type RunAgentFn, type RunAgentResult, type RunnerEvent, type Workspace } from "./runners/types.js";
+import { DEFAULT_STALL_MS, isAuthError, plainAuthError, type McpSpec, type HttpMcpServer, type RunAgentFn, type RunAgentResult, type RunnerEvent, type Workspace } from "./runners/types.js";
 import { promptTimeLimit, stalledReason, timedOutReason } from "./runLimits.js";
 import { claudeConfigDir, pruneTaskDirs, removeClaudeSessions, removeControlFiles, removeTokenFiles } from "./taskDirs.js";
 import { createEventForwarder, createLiveUsageReporter } from "./taskReports.js";
@@ -1066,6 +1066,13 @@ export class AgentHost {
         SCARLET_WORKDIR: artifacts,
       }),
     };
+    if (workspace) {
+      try {
+        mcp.additionalServers = (await this.client.request<{ servers: HttpMcpServer[] }>("GET", "/hosts/mcp-servers")).servers;
+      } catch {
+        this.log("additional MCP connections unavailable; continuing with Scarlet");
+      }
+    }
     return { systemPrompt, instruction, resumeSession, extendedCacheTtl, plan, refusedTool, workspace, promptWithoutShell, cwd, mcp };
   }
 }

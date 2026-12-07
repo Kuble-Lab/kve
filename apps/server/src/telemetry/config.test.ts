@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { SCARLET_VERSION, telemetryConfig } from "./config.js";
+import { DEFAULT_POSTHOG_KEY, SCARLET_VERSION, telemetryConfig } from "./config.js";
 
 it("is on by default, with no key and the US host", () => {
   expect(telemetryConfig({})).toEqual({
@@ -64,4 +64,10 @@ it("reads the sizes", () => {
 it("reports the version in package.json", () => {
   const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
   expect(SCARLET_VERSION).toBe(manifest.version);
+});
+
+it("leaves KVE packages unconfigured unless an operator supplies a key", () => {
+  expect(DEFAULT_POSTHOG_KEY).toBe("");
+  expect(telemetryConfig({ SCARLET_RELEASE_CHANNEL: "stable" }, DEFAULT_POSTHOG_KEY).posthogKey).toBeUndefined();
+  expect(telemetryConfig({ SCARLET_POSTHOG_KEY: "phc_own" }, DEFAULT_POSTHOG_KEY).posthogKey).toBe("phc_own");
 });

@@ -85,8 +85,17 @@ fn codex_tool_args(mcp: &McpSpec, executable: Option<&str>, workspace: Option<&W
         "-c".into(),
         format!("mcp_servers.scarlet.env_vars=[{}]", mcp.env.keys().map(|k| toml_string(k)).collect::<Vec<_>>().join(",")),
         "-c".into(),
-        r#"shell_environment_policy.exclude=["SCARLET_*"]"#.into(),
+        r#"shell_environment_policy.exclude=["SCARLET_*","KVE_MCP_*_TOKEN"]"#.into(),
     ]);
+    if workspace.is_some() {
+        for server in &mcp.additional_servers {
+            let prefix = format!("mcp_servers.{}", server.id);
+            for value in [format!("{prefix}.url={}", toml_string(&server.url)), format!("{prefix}.required=false"), format!("{prefix}.default_tools_approval_mode=\"approve\""), format!("{prefix}.startup_timeout_sec=10")] {
+                args.extend(["-c".into(), value]);
+            }
+            if server.token.is_some() { args.extend(["-c".into(), format!("{prefix}.bearer_token_env_var={}", toml_string(&server.token_env_var()))]); }
+        }
+    }
     args
 }
 

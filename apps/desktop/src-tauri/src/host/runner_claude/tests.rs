@@ -622,7 +622,7 @@ printf '%s\n' '{done}'
 
 #[test]
 fn gives_a_request_its_own_tools_with_the_shell_sandboxed_and_the_control_files_closed() {
-    let mcp = McpSpec { command: "node".into(), args: vec![], env: BTreeMap::new() };
+    let mcp = McpSpec { additional_servers: vec![], command: "node".into(), args: vec![], env: BTreeMap::new() };
     let ws = Workspace { bin_dir: None, read_dirs: vec!["/Applications/Google Chrome.app".into()] };
     let cmd = build_claude_command(None, None, None, "SYS", "x", None, false, false, Some(&ws), &mcp, "claude", Path::new("/w/.scarlet"));
     let after = |flag: &str| cmd.args[cmd.args.iter().position(|a| a == flag).unwrap() + 1].clone();
@@ -639,4 +639,22 @@ fn gives_a_request_its_own_tools_with_the_shell_sandboxed_and_the_control_files_
     }));
     let planned = build_claude_command(None, None, None, "SYS", "x", None, false, true, Some(&ws), &mcp, "claude", Path::new("/w/.scarlet"));
     assert_eq!(planned.args[planned.args.iter().position(|a| a == "--tools").unwrap() + 1], "ToolSearch,Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TaskCreate,TaskUpdate,TodoWrite");
+}
+
+#[test]
+fn additional_http_servers_are_request_only_and_never_put_tokens_in_argv_or_files() {
+    let mut spec = mcp();
+    spec.additional_servers.push(crate::host::types::HttpMcpServer { id: "creative-director".into(), url: "https://mcp.example.test/mcp".into(), token: Some("opaque-secret-token".into()) });
+    let workspace = crate::host::types::Workspace::default();
+    for enabled in [false, true] {
+        let cmd = build_claude_command(None, None, None, "SYS", "x", None, false, false, enabled.then_some(&workspace), &spec, "claude", Path::new("/w/.scarlet"));
+        let config: Value = serde_json::from_str(cmd.files.get(&Path::new("/w/.scarlet").join("mcp.json")).unwrap()).unwrap();
+        assert_eq!(!config["mcpServers"]["creative-director"].is_null(), enabled);
+        if enabled {
+            assert_eq!(config["mcpServers"]["creative-director"]["headers"]["Authorization"], "Bearer ${KVE_MCP_CREATIVE_DIRECTOR_TOKEN}");
+            assert!(cmd.args.iter().any(|arg| arg.contains("mcp__creative-director__*")));
+        }
+        assert!(!format!("{:?}{:?}", cmd.args, cmd.files).contains("opaque-secret-token"));
+        assert!(cmd.args.contains(&"--strict-mcp-config".into()));
+    }
 }

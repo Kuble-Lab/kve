@@ -142,3 +142,11 @@ it("puts a page that broke while drawing behind a screen that reports it in one 
   expect(send.mock.calls[0]![0].about).toBe("Something went wrong: TypeError: Cannot read properties of undefined (reading 'start')");
   expect(container.textContent).toContain("Report sent");
 });
+
+it("shows the unconfigured-build reason and still offers a local report file", async () => {
+  vi.spyOn(desktop, "sendProblemReport").mockRejectedValue("Problem reports are not configured in this build.");
+  await act(async () => root.render(<ReportLink about="Export failed" />));
+  await act(async () => button("Report")!.click());
+  expect(container.querySelector("[role=alert] [title]")?.getAttribute("title")).toBe("Problem reports are not configured in this build.");
+  expect(button("Save as file")).not.toBeNull();
+});

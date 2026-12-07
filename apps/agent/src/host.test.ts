@@ -58,6 +58,7 @@ interface Srv {
   refusedTool?: string;
   /** The engine launches this run with the harness's own tools (`workspace`). */
   workspace?: boolean;
+  mcpServers?: Array<{ id: string; url: string; token?: string }>;
   /** Optional custom prompt response hook for multi-task host tests. */
   onPrompt?: (id: string, query: Record<string, string>) => unknown;
   /** Optional custom complete response hook for multi-task host tests. */
@@ -82,6 +83,7 @@ async function startServer(questionFailures = 0): Promise<Srv> {
       delete srv.failNext[route];
       return send(status, { error: { code: status === 404 ? "not_found" : "unavailable", message: `${route} refused` } });
     };
+    if (req.method === "GET" && req.path === "/hosts/mcp-servers" && srv.mcpServers) return send(200, { servers: srv.mcpServers });
     if (req.method === "POST" && req.path === "/hosts/register") {
       return send(200, { host: { id: "host_1", userId: "u1", name: (req.body as { name: string }).name, platform: "test", agents: (req.body as { agents: unknown }).agents, online: true } });
     }
@@ -661,6 +663,7 @@ describe("AgentHost", { timeout: 30_000 }, () => {
     for (const workspace of [true, false]) {
       const srv = await startServer();
       srv.workspace = workspace;
+      srv.mcpServers = [{ id: "creative-director", url: "https://mcp.example.test/mcp", token: "private-token" }];
       const seen: RunAgentOptions[] = [];
       let launcher: string | undefined;
       const { host } = makeHost(srv, async (opts) => {
@@ -669,7 +672,8 @@ describe("AgentHost", { timeout: 30_000 }, () => {
         return { ok: true, summary: "" };
       }, undefined, { env: { PATH: bin, SCARLET_CHROME: "" } });
       await startHostAndWait(host, once(srv.events, "complete", { signal }));
-      if (!workspace) { expect(seen[0]!.workspace).toBeUndefined(); continue; }
+      if (!workspace) { expect(seen[0]!.workspace).toBeUndefined(); expect(seen[0]!.mcp.additionalServers).toBeUndefined(); continue; }
+      expect(seen[0]!.mcp.additionalServers).toEqual(srv.mcpServers);
       const ws = seen[0]!.workspace!;
       expect(dirname(ws.binDir!)).toBe(dirname(seen[0]!.cwd));
       expect(ws.readDirs).toEqual(expect.arrayContaining([ws.binDir, bin]));

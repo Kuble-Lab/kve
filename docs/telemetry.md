@@ -1,5 +1,7 @@
 # Telemetry
 
+KVE sends no telemetry or problem reports by default; a build operator must explicitly set `SCARLET_POSTHOG_KEY` to configure a destination.
+
 Scarlet reports anonymous product usage so we can see which parts of the editor are used and where requests fail. The engine (`apps/server`) collects it. The interface reports explicit applied-edit decisions to the local engine. Only the engine sends events to PostHog.
 
 Packaged releases send these events to the Scarlet project in PostHog US Cloud. Source builds report only when you supply a PostHog project token, and their events say `channel: dev`.

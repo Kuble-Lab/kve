@@ -581,7 +581,7 @@ fn gives_a_request_its_shell_a_look_at_pictures_the_live_web_and_reads_of_its_pr
     assert!(cmd.args.contains(&r#"web_search="live""#.to_string()));
     assert!(cmd.args.contains(&"permissions.scarlet.network.enabled=true".to_string()));
     assert!(cmd.args.contains(&r#"permissions.scarlet.filesystem={":root"="deny",":minimal"="read",":workspace_roots"={"."="write"},"/Applications/Google Chrome.app"="read","/opt/ff/bin"="read"}"#.to_string()));
-    assert!(cmd.args.contains(&r#"shell_environment_policy.exclude=["SCARLET_*"]"#.to_string()));
+    assert!(cmd.args.contains(&r#"shell_environment_policy.exclude=["SCARLET_*","KVE_MCP_*_TOKEN"]"#.to_string()));
     let side = build_codex_command(None, None, None, "SYS", "x", false, None, &mcp(), Path::new("/w"), "codex", Path::new("/w/.scarlet")).cmd;
     assert_eq!(disabled(&side.args)[..2], ["shell_tool", "view_image"]);
     assert!(side.args.contains(&r#"web_search="disabled""#.to_string()));
@@ -645,3 +645,19 @@ fn links_codex_auth_files_into_an_isolated_home_and_replaces_stale_links() {
     assert_eq!(std::fs::read_to_string(run_home.join("auth.json")).unwrap(), r#"{"token":"refreshed"}"#);
 }
 
+
+#[test]
+fn additional_http_servers_are_optional_and_token_env_names_are_not_credentials() {
+    let mut spec = mcp();
+    spec.additional_servers.push(crate::host::types::HttpMcpServer { id: "creative-director".into(), url: "https://mcp.example.test/mcp".into(), token: Some("opaque-secret-token".into()) });
+    let ws = Workspace::default();
+    for enabled in [false, true] {
+        let cmd = build_codex_command(None, None, None, "SYS", "x", false, enabled.then_some(&ws), &spec, Path::new("/w"), "codex", Path::new("/w/.scarlet")).cmd;
+        assert_eq!(cmd.args.iter().any(|arg| arg.contains("mcp_servers.creative-director.url=")), enabled);
+        if enabled {
+            assert!(cmd.args.contains(&"mcp_servers.creative-director.required=false".into()));
+            assert!(cmd.args.contains(&"mcp_servers.creative-director.bearer_token_env_var=\"KVE_MCP_CREATIVE_DIRECTOR_TOKEN\"".into()));
+        }
+        assert!(!cmd.args.join(" ").contains("opaque-secret-token"));
+    }
+}

@@ -160,6 +160,8 @@ export type ScarletApi = Pick<
   | "localModelStatus"
   | "settings"
   | "updateSettings"
+  | "mcpServers"
+  | "updateMcpServers"
   | "youtubeStatus"
   | "youtubeUpdateConfig"
   | "youtubeConnect"

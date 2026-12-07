@@ -95,7 +95,10 @@ fn sandbox_unavailable_failure(stderr: &str, result: Option<&str>) -> bool {
         .any(|needle| combined.contains(needle))
 }
 
-pub async fn run_claude(mut opts: RunOptions) -> RunResult {
+pub async fn run_claude(opts: RunOptions) -> RunResult {
+    super::runner::with_mcp_redaction(opts, run_claude_private).await
+}
+async fn run_claude_private(mut opts: RunOptions) -> RunResult {
     let bin = match opts.prepare_cli("claude") {
         Ok(b) => b,
         Err(e) => return RunResult::failed(format!("{e:#}")),

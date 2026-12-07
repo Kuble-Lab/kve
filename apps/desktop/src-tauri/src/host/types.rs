@@ -316,9 +316,36 @@ pub fn prune_nulls(mut m: serde_json::Map<String, Value>) -> Value {
     Value::Object(m)
 }
 
+/// Explicit HTTP connections supplied only to request runs. Debug never exposes credentials.
+#[derive(Clone, Deserialize, PartialEq)]
+pub struct HttpMcpServer {
+    pub id: String,
+    pub url: String,
+    pub token: Option<String>,
+}
+impl std::fmt::Debug for HttpMcpServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HttpMcpServer").field("id", &self.id).field("url", &self.url).field("has_token", &self.token.is_some()).finish()
+    }
+}
+impl HttpMcpServer {
+    pub fn token_env_var(&self) -> String { format!("KVE_MCP_{}_TOKEN", self.id.replace('-', "_").to_ascii_uppercase()) }
+    pub fn claude_config(&self) -> Value {
+        let mut config = serde_json::json!({ "type": "http", "url": self.url });
+        if self.token.is_some() { config["headers"] = serde_json::json!({ "Authorization": format!("Bearer ${{{}}}", self.token_env_var()) }); }
+        config
+    }
+    pub fn acp_config(&self) -> Value {
+        let headers: Vec<Value> = self.token.iter().map(|token| serde_json::json!({"name": "Authorization", "value": format!("Bearer {token}")})).collect();
+        serde_json::json!({ "type": "http", "name": self.id, "url": self.url, "headers": headers })
+    }
+}
+
 /// How to launch the Scarlet MCP stdio server for one task.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct McpSpec {
+    #[serde(skip_serializing)]
+    pub additional_servers: Vec<HttpMcpServer>,
     pub command: String,
     pub args: Vec<String>,
     /// BTreeMap so the generated configs are deterministic.

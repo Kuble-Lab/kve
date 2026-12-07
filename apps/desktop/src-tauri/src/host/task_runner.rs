@@ -491,6 +491,15 @@ impl HostRuntime {
 
         let model = task.model.clone().or_else(|| self.models.get(&task.agent).cloned());
         let mut mcp = self.mcp.spec(&self.server, self.api.token().unwrap_or(""), &task.project_id, Some(&task.id), &task.agent, model.as_deref(), &work_dir);
+        if prompt.workspace {
+            #[derive(serde::Deserialize)]
+            struct Connections { servers: Vec<super::types::HttpMcpServer> }
+            match self.api.get::<Connections>("/hosts/mcp-servers").await {
+                Ok(connections) => mcp.additional_servers = connections.servers,
+                // Old engines and an unreadable credential store must not stop Scarlet's own tools.
+                Err(_) => log::warn!("[host] additional MCP connections unavailable; continuing with Scarlet"),
+            }
+        }
         if let Some(started_at) = &task.started_at {
             mcp.env.insert("SCARLET_TASK_STARTED_AT".into(), started_at.clone());
         }

@@ -540,7 +540,28 @@ export type TelemetryUnavailable = "environment" | "unconfigured";
 export const MediaStorageMode = z.enum(["auto", "link", "copy"]);
 export type MediaStorageMode = z.infer<typeof MediaStorageMode>;
 
+/** Explicit HTTP MCP connections. Credentials are write-only and never part of settings. */
+export const AdditionalMcpServer = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(48).refine(id => id !== "scarlet"),
+  url: z.string().max(2048).url().refine(value => {
+    try {
+      const url = new URL(value);
+      return !value.includes("${") && !/[\x00-\x20]/.test(value) && url.protocol === "https:" && !url.username && !url.password && !url.hash;
+    } catch { return false; }
+  }),
+  enabled: z.boolean(),
+  hasToken: z.boolean().default(false),
+});
+export type AdditionalMcpServer = z.infer<typeof AdditionalMcpServer>;
+export const AdditionalMcpServerInput = AdditionalMcpServer.omit({ hasToken: true }).extend({
+  token: z.string().max(8192).refine(value => !/[\r\n\x00]/.test(value)).optional(),
+});
+export type AdditionalMcpServerInput = z.infer<typeof AdditionalMcpServerInput>;
+export const AdditionalMcpServersInput = z.array(AdditionalMcpServerInput).max(32)
+  .refine(servers => new Set(servers.map(server => server.id)).size === servers.length);
+
 export const ServerSettings = z.object({
+  additionalMcpServers: z.array(AdditionalMcpServer).default([]),
   telemetryEnabled: z.boolean().default(true),
   /** Transcription provider: "openai" (API key), "whispercpp" (local binary), "none" (no engine in this build: not a choice the editor can make). */
   transcription: z.object({

@@ -133,6 +133,18 @@ function throughToolCall(rawName: string, input: unknown): { rawName: string; in
   return target ? { rawName: `scarlet.${target.name}`, input: target.input } : { rawName, input };
 }
 
+/** Additional MCP grants trust server/tool identity, never the model-written display title. */
+export function isAdditionalMcpPermission(params: unknown, ids: readonly string[]): boolean {
+  const call = asRecord(asRecord(params)?.toolCall);
+  if (!call) return false;
+  const meta = asRecord(call._meta);
+  const strings = (values: unknown[]) => values.filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.trim());
+  const servers = strings([meta?.mcpServer, meta?.server, meta?.serverName, call.mcpServer, call.server, call.serverName]);
+  if (servers.length) return servers.every(server => ids.includes(server));
+  const names = strings([call.name, call.toolName]);
+  return names.length > 0 && names.every(name => ids.some(id => [`mcp__${id}__`, `mcp_${id}_`, `${id}__`, `${id}.`, `${id}/`, `${id}:`].some(prefix => name.startsWith(prefix) && /^[a-zA-Z0-9_-]+$/.test(name.slice(prefix.length)))));
+}
+
 /**
  * Whether an ACP `session/request_permission` request targets a Scarlet MCP tool: agy names the scarlet server, or
  * the tool's name is a Scarlet tool's. Whatever names the call decides it: a call that names another server, or a tool

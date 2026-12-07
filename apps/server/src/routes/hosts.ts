@@ -1,3 +1,7 @@
+import { accessToken, bearerToken } from "../auth.js";
+import { fromLinkedComputer } from "../devices/origin.js";
+import { requestAttempt } from "../services/taskAttempt.js";
+import { additionalMcpServersForHost } from "../services/additionalMcpServers.js";
 import { Hono } from "hono";
 import { z } from "zod/v3";
 import { AgentAvailability, RegisterHostRequest, type AgentHost } from "@scarlet/shared";
@@ -14,6 +18,13 @@ const ONLINE_WINDOW_MS = 90_000;
 
 export function hostRoutes(ctx: Ctx) {
   const r = new Hono<AppEnv>();
+  r.get("/hosts/mcp-servers", (c) => {
+    if (fromLinkedComputer() || requestAttempt(c.req.raw) || bearerToken(c.req.header("authorization")) !== accessToken(ctx)) {
+      return c.json({ error: { code: "host_only", message: "MCP credentials are available only to this computer's agent host." } }, 403);
+    }
+    c.header("Cache-Control", "no-store");
+    return c.json({ servers: additionalMcpServersForHost(ctx) });
+  });
 
   function withOnline(h: AgentHost): AgentHost {
     const seen = h.lastSeenAt ? Date.parse(h.lastSeenAt) : 0;

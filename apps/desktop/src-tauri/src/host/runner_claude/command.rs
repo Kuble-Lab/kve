@@ -19,7 +19,9 @@ pub const CLAUDE_WORKSPACE_TOOLS: [&str; 8] = ["Bash", "Read", "Write", "Edit", 
 /// (`CLAUDE_TOOL_SEARCH` in the TypeScript runner says more).
 pub const CLAUDE_TOOL_SEARCH: &str = "ToolSearch";
 /// Credential stores and Scarlet's own data directories that a sandboxed shell must never read.
-pub const CLAUDE_SENSITIVE_DENY_READ: [&str; 10] = [
+pub const CLAUDE_SENSITIVE_DENY_READ: [&str; 12] = [
+    "~/Library/Application Support/com.kuble.kve/data",
+    "~/.local/share/com.kuble.kve/data",
     "~/.ssh",
     "~/.aws",
     "~/.gnupg",
@@ -134,7 +136,10 @@ pub fn build_claude_command(model: Option<&str>, effort: Option<&str>, service_t
     let tools = tools.join(",");
     let mut allowed = vec!["mcp__scarlet__*", CLAUDE_TOOL_SEARCH];
     if workspace.is_some() { allowed.extend(CLAUDE_WORKSPACE_TOOLS); allowed.push("WebFetch(domain:*)"); }
-    let allowed = allowed.join(",");
+    let mut allowed = allowed.join(",");
+    if workspace.is_some() {
+        for server in &mcp.additional_servers { allowed.push_str(&format!(",mcp__{}__*", server.id)); }
+    }
     let mut args: Vec<String> = vec!["-p".into()];
     if bare {
         args.push("--bare".into());
@@ -200,7 +205,11 @@ pub fn build_claude_command(model: Option<&str>, effort: Option<&str>, service_t
     if let Some(tier) = service_tier { settings["fastMode"] = json!(tier == "fast"); }
     args.extend(["--settings".into(), settings.to_string()]);
     let mut files = BTreeMap::new();
-    files.insert(mcp_config_path, mcp_config_json(mcp));
+    let mut config: serde_json::Value = serde_json::from_str(&mcp_config_json(mcp)).unwrap();
+    if workspace.is_some() {
+        for server in &mcp.additional_servers { config["mcpServers"][&server.id] = server.claude_config(); }
+    }
+    files.insert(mcp_config_path, serde_json::to_string_pretty(&config).unwrap());
     files.insert(system_path, system_prompt.to_string());
     RunnerCommand { file: bin.to_string(), args, stdin: Some(instruction.to_string()), files }
 }

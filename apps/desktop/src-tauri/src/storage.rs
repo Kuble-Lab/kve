@@ -996,7 +996,7 @@ pub struct DeveloperStorage { #[serde(flatten)] root: RegisteredRoot, #[serde(fl
 fn registered_storage() -> io::Result<Vec<DeveloperStorage>> {
     if !cfg!(debug_assertions) { return Ok(Vec::new()); }
     let Some(cache) = dirs::cache_dir() else { return Ok(Vec::new()); };
-    registered_in(&cache.join("com.forwardfuture.scarlet.development/storage"))
+    registered_in(&cache.join("com.kuble.kve.development/storage"))
 }
 
 /// The build and test folders recorded in `registry`, largest first.

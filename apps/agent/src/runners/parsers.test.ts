@@ -356,7 +356,7 @@ describe("codex exec --json parser", () => {
     expect(cmd.args).toContain("permissions.scarlet.network.enabled=true");
     expect(cmd.args).toContain(`permissions.scarlet.filesystem={":root"="deny",":minimal"="read",":workspace_roots"={"."="write"},"/Applications/Google Chrome.app"="read","/opt/ffmpeg/bin"="read"}`);
     // The token stays out of the shell, which has the network now.
-    expect(cmd.args).toContain('shell_environment_policy.exclude=["SCARLET_*"]');
+    expect(cmd.args).toContain('shell_environment_policy.exclude=["SCARLET_*","KVE_MCP_*_TOKEN"]');
     // A side check has none of it.
     const side = buildCodexCommand({ instruction: "x", systemPrompt: "SYS", mcp, cwd: "/w" }, "codex", "/w/.scarlet");
     expect(side.args.flatMap((a, i) => side.args[i - 1] === "--disable" ? [a] : [])).toEqual(["shell_tool", "view_image", ...disabled]);

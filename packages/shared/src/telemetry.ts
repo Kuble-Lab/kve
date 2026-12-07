@@ -98,6 +98,7 @@ const FEATURES = [
   ["POST", "/speech", "speech.dictate"],
 
   ["PATCH", "/settings", "settings.update"],
+  ["PUT", "/settings/mcp-servers", "settings.update"],
   ["POST", "/storage/cleanup", "storage.cleanup"],
 
   ["PUT", "/media/:mediaId/voice-roles", "media.voice_roles"],

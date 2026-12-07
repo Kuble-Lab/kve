@@ -217,6 +217,9 @@ async fn spawn_stream(
         }
     }
     outcome.stderr = stderr_buf.lock().await.clone();
+    for (name, token) in &opts.env {
+        if name.starts_with("KVE_MCP_") && name.ends_with("_TOKEN") && !token.is_empty() { outcome.stderr = outcome.stderr.replace(token, "[redacted]"); }
+    }
     log_outcome(&who, started.elapsed(), &opts, &outcome);
     Ok(outcome)
 }

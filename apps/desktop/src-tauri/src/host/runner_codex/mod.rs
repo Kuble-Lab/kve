@@ -269,7 +269,10 @@ fn log_fallback(opts: &RunOptions, reason: &str) {
     log::log!(level, "[host] codex-fallback task={task} attempt={attempt} reason={reason}");
 }
 
-pub async fn run_codex(mut opts: RunOptions) -> RunResult {
+pub async fn run_codex(opts: RunOptions) -> RunResult {
+    super::runner::with_mcp_redaction(opts, run_codex_private).await
+}
+async fn run_codex_private(mut opts: RunOptions) -> RunResult {
     opts.env.extend(opts.mcp.env.clone());
     let bin = match opts.prepare_cli("codex") {
         Ok(b) => b,

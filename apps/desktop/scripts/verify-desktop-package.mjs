@@ -113,7 +113,7 @@ function verifyWindowsProduct(file, expected, productName, msi = false) {
   if (product !== productName) throw new Error(`${file} reports product ${product}, expected ${productName}`);
   if (msi) {
     // Tauri generates the x64 MSI upgrade code from the product name (UUID v5).
-    if (productName === earlyAccessName && upgradeCode?.replace(/[{}]/g, "").toLowerCase() !== "7c84d69f-5f09-50de-84d2-2def58073b57") {
+    if (productName === earlyAccessName && upgradeCode?.replace(/[{}]/g, "").toLowerCase() !== "4ffa175c-8305-559c-8124-62c8cdd9101b") {
       throw new Error(`${file} has the wrong Early Access MSI upgrade code`);
     }
     verifyWindowsPayload(names, file);
@@ -122,12 +122,12 @@ function verifyWindowsProduct(file, expected, productName, msi = false) {
 
 export function verifyDesktopPackage(target, expected, destination, root = tauriDir, earlyAccess = false, withUpdater = false) {
   const config = JSON.parse(readFileSync(join(root, "tauri.conf.json"), "utf8"));
-  const productName = earlyAccess ? earlyAccessName : "Scarlet";
-  const identifier = earlyAccess ? earlyAccessId : "com.forwardfuture.scarlet";
+  const productName = earlyAccess ? earlyAccessName : "Kuble Video Editor";
+  const identifier = earlyAccess ? earlyAccessId : "com.kuble.kve";
   if (config.productName !== productName || config.identifier !== identifier) {
     throw new Error(`Expected package identity ${productName} (${identifier})`);
   }
-  const assetName = productName.replaceAll(" ", "-");
+  const assetName = earlyAccess ? "Scarlet-Early-Access" : "Scarlet";
   const release = join(root, "target", target, "release");
   const bundle = join(release, "bundle");
   if (destination) mkdirSync(destination, { recursive: true });

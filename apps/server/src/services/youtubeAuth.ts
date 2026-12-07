@@ -118,7 +118,7 @@ function protectPrivateFile(file: string, fd: number) {
   restrictedOnWindows.add(file);
 }
 
-function writePrivateFile(file: string, content: string): void {
+export function writePrivateFile(file: string, content: string): void {
   const tmp = `${file}.${randomUUID()}`;
   const fd = openSync(tmp, "wx", 0o600);
   try {
@@ -140,7 +140,7 @@ function writePrivateFile(file: string, content: string): void {
   }
 }
 
-function readPrivateFile(file: string): string | null {
+export function readPrivateFile(file: string): string | null {
   if (!existsSync(file)) {
     // Whatever turns up here later is another file.
     restrictedOnWindows.delete(file);

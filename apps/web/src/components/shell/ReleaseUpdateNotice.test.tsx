@@ -40,8 +40,8 @@ it("only offers a newer stable version with all its published installers", async
     expect(await publishedUpdate("stable", current)).toBeNull();
   }
   fetchRelease.mockResolvedValueOnce(Response.json(next));
-  expect(await publishedUpdate("stable", current)).toEqual({ version: "0.1.100", url: "https://github.com/Forward-Future/scarlet/releases/tag/v0.1.100" });
-  expect(fetchRelease.mock.lastCall?.[0]).toBe("https://api.github.com/repos/Forward-Future/scarlet/releases/latest");
+  expect(await publishedUpdate("stable", current)).toEqual({ version: "0.1.100", url: "https://github.com/Kuble-Lab/kve/releases/tag/v0.1.100" });
+  expect(fetchRelease.mock.lastCall?.[0]).toBe("https://api.github.com/repos/Kuble-Lab/kve/releases/latest");
 });
 
 it("keeps early-access on its own feed and checks all pages", async () => {
@@ -52,8 +52,8 @@ it("keeps early-access on its own feed and checks all pages", async () => {
     .mockResolvedValueOnce(Response.json([release("1.0.9", channel), release("1.0.12", channel), release("2.3.4")]));
   const result = await publishedUpdate(channel, "1.0.8");
   expect(result?.version).toBe("1.0.12");
-  expect(result?.url).toBe("https://github.com/Forward-Future/scarlet-releases/releases/tag/v1.0.12-" + channel + ".1");
-  expect(fetchRelease.mock.lastCall?.[0]).toBe("https://api.github.com/repos/Forward-Future/scarlet-releases/releases?per_page=100&page=2");
+  expect(result?.url).toBe("https://github.com/Kuble-Lab/kve/releases/tag/v1.0.12-" + channel + ".1");
+  expect(fetchRelease.mock.lastCall?.[0]).toBe("https://api.github.com/repos/Kuble-Lab/kve/releases?per_page=100&page=2");
 });
 
 it("automatically retries after going online and discovers a release while the editor stays open", async () => {
@@ -80,7 +80,7 @@ it("automatically retries after going online and discovers a release while the e
   const download = popover.querySelector<HTMLButtonElement>(".computer-update-row button")!;
   expect(download.classList.contains("btn-primary")).toBe(true);
   await act(async () => download.click());
-  expect(open).toHaveBeenCalledExactlyOnceWith("https://github.com/Forward-Future/scarlet/releases/tag/v9.1.100");
+  expect(open).toHaveBeenCalledExactlyOnceWith("https://github.com/Kuble-Lab/kve/releases/tag/v9.1.100");
 });
 
 it("checks the published edition from About and offers the same release as the notification", async () => {
@@ -99,7 +99,7 @@ it("checks the published edition from About and offers the same release as the n
   const download = element.querySelectorAll<HTMLButtonElement>("button")[1]!;
   expect(download.classList.contains("btn-primary")).toBe(true);
   await act(async () => download.click());
-  expect(open).toHaveBeenCalledExactlyOnceWith("https://github.com/Forward-Future/scarlet/releases/tag/v9.0.1");
+  expect(open).toHaveBeenCalledExactlyOnceWith("https://github.com/Kuble-Lab/kve/releases/tag/v9.0.1");
   expect(git).not.toHaveBeenCalled();
 });
 

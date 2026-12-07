@@ -12,7 +12,7 @@ mod transcript;
 mod tests;
 
 pub use acp_parse::{
-    acp_mcp_server, build_gemini_command, is_scarlet_mcp_permission, parse_gemini_acp_update, permission_outcome,
+    acp_mcp_server, build_gemini_command, is_scarlet_mcp_permission, is_additional_mcp_permission, parse_gemini_acp_update, permission_outcome,
     system_prompt_meta, workspace_permission, GeminiState,
 };
 
@@ -151,6 +151,8 @@ struct AcpSession {
     /// don't race on macOS Keychain updates during token refresh.
     startup_gate: Option<OwnedMutexGuard<()>>,
     mcp_server: Value,
+    additional_servers: Vec<super::types::HttpMcpServer>,
+    http_mcp: bool,
     model_override: Option<String>,
     effort_override: Option<String>,
     resume_session: Option<String>,
@@ -251,7 +253,8 @@ impl AcpSession {
 
     fn send_open_session(&mut self) {
         self.step = Step::SessionOpen;
-        let mcp_servers = vec![self.mcp_server.clone()];
+        let mut mcp_servers = vec![self.mcp_server.clone()];
+        if self.http_mcp { mcp_servers.extend(self.additional_servers.iter().map(|server| server.acp_config())); }
         let meta = system_prompt_meta(&self.system_prompt);
         if let Some(ref resume_id) = self.resume_session {
             self.send_request(
@@ -365,7 +368,8 @@ impl AcpSession {
                 if method == "session/request_permission" {
                     let params = msg.get("params").unwrap_or(&Value::Null);
                     // A request's agent has agy's own tools inside its folders; a side check has Scarlet's only.
-                    let allow = match &self.read_roots {
+                    let external = self.http_mcp && self.read_roots.is_some() && is_additional_mcp_permission(params, &self.additional_servers.iter().map(|server| server.id.as_str()).collect::<Vec<_>>());
+                    let allow = external || match &self.read_roots {
                         Some(read_roots) => workspace_permission(params, std::slice::from_ref(&self.cwd), read_roots),
                         None => is_scarlet_mcp_permission(params),
                     };
@@ -425,6 +429,12 @@ impl AcpSession {
                 self.send_request("authenticate", json!({ "methodId": "gemini-api-key" }));
                 return false;
             }
+            if self.step == Step::SessionOpen && self.http_mcp && !self.additional_servers.is_empty() && !is_session_auth_error(code, &detail) {
+                log::warn!("agy: additional MCP connections unavailable; retrying with Scarlet alone");
+                self.additional_servers.clear();
+                self.send_open_session();
+                return false;
+            }
             // Nobody asked for an effort: the run goes on with agy's own rather than failing over Scarlet's default.
             if self.step == Step::SetEffort && self.effort_override.is_none() {
                 (self.on_event)(RunnerEvent::new(
@@ -448,6 +458,8 @@ impl AcpSession {
         let result = msg.get("result").unwrap_or(&Value::Null);
         match self.step {
             Step::Initialize => {
+                self.http_mcp = result.pointer("/agentCapabilities/mcpCapabilities/http") == Some(&Value::Bool(true));
+                if !self.http_mcp && !self.additional_servers.is_empty() { log::info!("agy: skipped additional MCP servers: HTTP MCP is not supported"); }
                 // Scarlet's prompt reaches Gemini only as an addition to agy's system prompt. An agy that doesn't offer
                 // that would drop it without a word, and Gemini would edit with no instructions.
                 if result.pointer("/agentCapabilities/_meta/antigravity/systemPrompt/append") != Some(&Value::Bool(true)) {
@@ -738,6 +750,8 @@ async fn run_gemini_attempt(opts: &RunOptions, bin: &str, gemini_dir: Option<&Pa
         copied_sign_in,
         startup_gate: Some(startup_gate),
         mcp_server: acp_mcp_server(&opts.mcp),
+        additional_servers: if opts.workspace.is_some() { opts.mcp.additional_servers.clone() } else { vec![] },
+        http_mcp: false,
         model_override: opts.model.clone(),
         effort_override: opts.effort.clone(),
         resume_session: opts.resume_session.clone(),
@@ -873,6 +887,9 @@ async fn run_gemini_attempt(opts: &RunOptions, bin: &str, gemini_dir: Option<&Pa
 }
 
 pub async fn run_gemini(opts: RunOptions) -> RunResult {
+    super::runner::with_mcp_redaction(opts, run_gemini_private).await
+}
+async fn run_gemini_private(opts: RunOptions) -> RunResult {
     run_gemini_with(opts, StartupRetryPolicy::default()).await
 }
 
