@@ -1,10 +1,10 @@
 Kuble Video Editor (KVE) ist ein Fork von [Scarlet](https://github.com/Forward-Future/scarlet) (MIT). Unterschiede: eigene App-Kennung, Telemetrie standardmässig aus, Unterstützung für weitere MCP-Server (z.B. Kuble Creative Director). Lizenz und Copyright von Scarlet bleiben unverändert.
 
 <p align="center">
-  <img src="apps/desktop/src-tauri/icons/128x128.png" width="72" height="72" alt="Scarlet icon">
+  <img src="apps/desktop/src-tauri/icons/128x128.png" width="72" height="72" alt="Kuble Video Editor icon">
 </p>
 
-<h1 align="center">Scarlet</h1>
+<h1 align="center">Kuble Video Editor</h1>
 
 <p align="center">
   <strong>The open-source AI video editor that does the tedious part.</strong><br>
