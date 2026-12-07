@@ -18,7 +18,29 @@ Kuble Video Editor (KVE) ist ein Fork von [Scarlet](https://github.com/Forward-F
 </p>
 
 <p align="center">
-  <img src="assets/scarlet-workspace.png" width="100%" alt="Scarlet's workspace showing the unified Edits and conversations panel on the left with footage thumbnails under Needs review, Working, and Done, and the video player with an open edit review card and docked timeline on the right.">
+  <img src="assets/kve-workspace.png" width="100%" alt="Kuble Video Editor workspace: Needs review on the left, the player with an open cut card and Before/After toggle, and the docked timeline below.">
+</p>
+
+## Demo
+
+Demo: Breaking Slop News mit Gu und Claudia, geschnitten in KVE. Der 9:16-Short (28 s, mit Wort-für-Wort-Captions) entstand mit `/short` aus der 2:21 langen Sendung.
+
+<p align="center">
+  <a href="assets/kve-demo.mp4"><img src="assets/kve-demo-thumb.png" width="270" alt="Thumbnail des Demo-Shorts: Claudia im Breaking-News-Studio, vertikal mit Captions. Klick öffnet assets/kve-demo.mp4."></a>
+</p>
+
+<p align="center"><a href="assets/kve-demo.mp4"><strong>▶ Demo-Video ansehen (MP4, 720p, 28 s)</strong></a></p>
+
+<p align="center">
+  <img src="assets/kve-short-9x16.png" width="100%" alt="Der Mix Short 9:16 in KVE: vertikaler Player mit Claudia und grossen Captions, darunter die Timeline des 27-Sekunden-Shorts.">
+</p>
+
+### Weitere MCP-Server (z.B. Kuble Creative Director)
+
+Unter **Settings → Advanced → Additional MCP servers** lassen sich HTTPS-MCP-Server mit Bearer-Token hinterlegen. KVE gibt sie an Claude Code, Codex und Gemini weiter. Der Schlüssel bleibt verschlüsselt auf dem Rechner; die Oberfläche zeigt nur «Access key saved».
+
+<p align="center">
+  <img src="assets/kve-settings-mcp.png" width="100%" alt="Settings → Advanced mit dem Abschnitt Additional MCP servers: Eintrag kuble-creative-director mit Adresse https://cd.kuble.ai/mcp und dem Hinweis Access key saved.">
 </p>
 
 ---
@@ -53,7 +75,7 @@ Scarlet is built around a simple split: **AI agents edit the cut list, Scarlet r
 ### Review with confidence
 
 <p align="center">
-  <img src="assets/scarlet-cut-review.png" width="100%" alt="Scarlet cut review showing Needs review on the left, the video player with an open cut card, Before and After toggle, and docked timeline in the center, and the searchable Transcript panel on the right.">
+  <img src="assets/kve-transcript.png" width="100%" alt="KVE edit card with the transcript open: Needs review on the left, the player with Before and After, and the transcript of the cut.">
 </p>
 
 - **Unified Edits and conversations workspace:** Keeps **Needs review**, **Working**, and **Done** in one column beside the floating player and docked timeline. Every edit row wears a full-frame footage thumbnail and opens its own conversation when hovered or clicked; opening a working edit shows live named stages as Scarlet works.
