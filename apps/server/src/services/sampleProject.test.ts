@@ -26,10 +26,10 @@ it("makes the sample once: its clip transcribed, on the timeline, and one finish
   const recorded = vi.spyOn(ctx.telemetry, "record");
   const { project, threadId } = await openSampleProject(ctx);
   expect(recorded.mock.calls.filter(([event]) => event === "task.requested")).toHaveLength(0);
-  expect(project.name).toBe("Sample: Scott Kelly on bullying");
-  expect(project.settings).toMatchObject({ width: 1280, height: 720 });
+  expect(project.name).toBe("Sample: Breaking Slop News with Gu and Claudia");
+  expect(project.settings).toMatchObject({ width: 1280, height: 720, fps: 24 });
   const [media] = ctx.repos.projects.listMedia(project.id);
-  expect(media).toMatchObject({ status: "ready", kind: "video", name: "Scott Kelly on bullying.mp4", previewMode: "on-demand" });
+  expect(media).toMatchObject({ status: "ready", kind: "video", name: "Breaking Slop News - Gu and Claudia.mp4", previewMode: "on-demand", duration: 48.625, fps: 24 });
   expect(ctx.repos.transcripts.get(media!.transcriptId!)?.segments.flatMap(s => s.words).length).toBeGreaterThan(100);
 
   // The request is done, its one save applied, and nothing is left for a model to pick up.
@@ -39,14 +39,14 @@ it("makes the sample once: its clip transcribed, on the timeline, and one finish
   const [change] = ctx.repos.changes.select("project_id = ?", [project.id]);
   expect(change).toMatchObject({ state: "approved", taskId: threadId });
   expect(change!.ops).toHaveLength(4);
-  expect(change!.timelineEdits?.map(e => e.label)).toEqual(["Silence before the first word", "The awareness-month date",
-    "A line that repeats the point", "The web address at the end"]);
+  expect(change!.timelineEdits?.map(e => e.label)).toEqual(["Silence before the first word", "The teaser line",
+    "The exact date", "The list of companies"]);
   const head = resolveTimeline(ctx, ctx.repos.projects.header(project.id)!);
   const clips = head.tracks.find(t => t.id === "v1")!.clips;
   expect(clips).toHaveLength(3);
   const length = Math.max(...clips.map(c => c.timelineIn + (c.kind === "media" ? c.sourceOut - c.sourceIn : 0)));
-  expect(length).toBeGreaterThan(30);
-  expect(length).toBeLessThan(33);
+  // The four cuts land on whole frames at 24 fps, leaving exactly 30 seconds.
+  expect(length).toBe(30);
   expect(ctx.repos.projects.threads(project.id).find(t => t.id === threadId)?.status).toBe("done");
 
   // Asked again it opens the same one, also once archived, and makes a new one after it went to the trash.
@@ -81,8 +81,8 @@ it("opens the sample over the API, and says so when this copy has none", async (
   // Each of the four is a cut on its own join, with the footage it took out.
   const list = await app.request(`/api/projects/${a.project.id}/threads/${threadId}/edits`, { headers });
   const { edits } = await list.json() as { edits: Array<{ label: string; kind?: string; beforeCut?: { removed: { start: number; end: number } } }> };
-  expect(edits.map(e => [e.label, e.kind, !!e.beforeCut?.removed])).toEqual([["Silence before the first word", "cut", true], ["The awareness-month date", "cut", true],
-    ["A line that repeats the point", "cut", true], ["The web address at the end", "cut", true]]);
+  expect(edits.map(e => [e.label, e.kind, !!e.beforeCut?.removed])).toEqual([["Silence before the first word", "cut", true], ["The teaser line", "cut", true],
+    ["The exact date", "cut", true], ["The list of companies", "cut", true]]);
 
   const bare = createApp({ dataDir: mkdtempSync(join(tmpdir(), "scarlet-sample-none-")), skillsSeedDir: join(directory, "empty-seed"), env: {}, log: () => {} });
   try {

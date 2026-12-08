@@ -142,7 +142,7 @@ it("keeps Add another plan open while it reads the models again", async () => {
 // Last: it leaves FFmpeg reported missing for the rest of the file.
 it("opens the sample project from signing in, and offers to look around until FFmpeg is there", async () => {
   vi.spyOn(desktop, "hostStatus").mockResolvedValue(localHost([agent("claude")]));
-  const project = { ...buildDb().projects[0]!, id: "prj_sample", name: "Sample: Scott Kelly on bullying" };
+  const project = { ...buildDb().projects[0]!, id: "prj_sample", name: "Sample: Breaking Slop News with Gu and Claudia" };
   let made!: (value: { project: typeof project }) => void;
   const opened = vi.spyOn(api, "createSampleProject").mockReturnValue(new Promise(resolve => { made = resolve; }));
   await show();
