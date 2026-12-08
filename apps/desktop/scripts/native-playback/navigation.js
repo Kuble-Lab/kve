@@ -48,7 +48,7 @@ window.scarletPlaybackBench = {
       const delay = previousRound + 7500 - performance.now();
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       previousRound = performance.now();
-      await click("Media drawer", ".simple-media", () => has("dialog[open]", "Scott Kelly"));
+      await click("Media drawer", ".simple-media", () => has("dialog[open]", "Breaking Slop News"));
       await close("Media");
       await click(null, ".simple-media", () => shown(q(".media-open")));
       await click("Notes mode", ".media-open", () => shown(q(".notes-mode-back")) && shown(q(".timeline-slider")));
@@ -58,7 +58,7 @@ window.scarletPlaybackBench = {
       await click("Done", done(), () => has(".simple-edit", "Silence before the first word"));
       await click(null, done(), () => !shown(q(".simple-edit")));
       for (const [name, ready, dismiss] of [
-        ["Transcript", () => has(".simple-transcript-rail", "bullying"), '[aria-label="Close transcript"]'],
+        ["Transcript", () => has(".simple-transcript-rail", "encryption"), '[aria-label="Close transcript"]'],
         ["Transitions", () => shown(q(".tx-title")), '[aria-label="Close transitions"]'],
         ["Project settings", () => has("dialog[open]", "Move to Trash")],
         ["Export dialog", () => has("dialog[open]", "Whole video")],
@@ -81,7 +81,7 @@ window.scarletPlaybackBench = {
       for (const [tab, content] of Object.entries(tabs)) {
         const target = tab === "General" ? 'a[aria-label=Settings]' : byText(".settings-nav a", tab);
         await click("Settings / " + tab, target, () => q(".settings-section-title")?.innerText === tab &&
-          has(".settings-page", content) && (tab !== "Media" || has(".all-media-summary", "Scott Kelly")) && !/Loading[^\n]*…/.test(q(".settings-page").innerText));
+          has(".settings-page", content) && (tab !== "Media" || has(".all-media-summary", "Breaking Slop News")) && !/Loading[^\n]*…/.test(q(".settings-page").innerText));
         if (tab === "Skills" || tab === "Styles") {
           const ready = tab === "Skills" ? () => shown(q(".skill-find-trigger")) : () => shown(q('[aria-label="Use as default style"]'));
           await click("New " + (tab === "Skills" ? "skill" : "style"), ".settings-page a.btn-primary", ready);
@@ -92,7 +92,7 @@ window.scarletPlaybackBench = {
       if (extra.length) throw Error("Add readiness checks for " + extra.join(", "));
       await click("Back from settings", ".settings-back", library);
       await click("Open sample", '.project-link[href="' + project + '"]', () => shown(q(".timeline-slider")) &&
-        has(".review-sec", "4") && has(".project-info-trigger", "Scott Kelly"));
+        has(".review-sec", "4") && has(".project-info-trigger", "Breaking Slop News"));
     }
     return Object.fromEntries(Object.entries(samples).map(([name, ms]) => {
       const sorted = [...ms].sort((a,b) => a-b);

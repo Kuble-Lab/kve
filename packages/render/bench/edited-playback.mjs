@@ -13,7 +13,7 @@ assert(process.argv[2], "Supply the baseline render dist directory and optionall
 const baseline = await import(pathToFileURL(resolve(process.argv[2], "index.js")).href);
 const pairs = Number(process.argv[3] ?? 5);
 assert(Number.isInteger(pairs) && pairs > 0);
-const source = fileURLToPath(new URL("../../../samples/first-project/Scott Kelly on bullying.mp4", import.meta.url));
+const source = fileURLToPath(new URL("../../../samples/first-project/Breaking Slop News - Gu and Claudia.mp4", import.meta.url));
 const info = await current.probeMedia(source);
 const project = createProject("Playback comparison", { width: 640, height: 360, fps: 30 });
 project.media.push({ id: "sample", name: "Sample", path: source, kind: "video", hash: "sample",

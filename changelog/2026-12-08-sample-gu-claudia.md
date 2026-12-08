@@ -1,0 +1,1 @@
+- The sample project now features Breaking Slop News with Gu and Claudia.

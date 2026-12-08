@@ -1,4 +1,4 @@
-// Compare cold renders of the bundled interview after building both checkouts.
+// Compare cold renders of the bundled sample after building both checkouts.
 // node packages/render/bench/fixed-effects.mjs <baseline render dist directory> [pairs]
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,10 +12,10 @@ assert(process.argv[2], "Supply the baseline render dist directory");
 const baseline = await import(pathToFileURL(resolve(process.argv[2], "index.js")).href);
 const pairs = Number(process.argv[3] ?? 20);
 assert(Number.isSafeInteger(pairs) && pairs > 0);
-const source = fileURLToPath(new URL("../../../samples/first-project/Scott Kelly on bullying.mp4", import.meta.url));
+const source = fileURLToPath(new URL("../../../samples/first-project/Breaking Slop News - Gu and Claudia.mp4", import.meta.url));
 const project = createProject("Fixed effects", { width: 640, height: 360, fps: 30 });
 const info = await current.probeMedia(source);
-project.media.push({ id: "camera", kind: "video", name: "Interview", path: source, hash: "sample",
+project.media.push({ id: "camera", kind: "video", name: "Breaking Slop News", path: source, hash: "sample",
   ...current.probeToAssetFields(info), previewClock: info.previewClock });
 
 const dir = await mkdtemp(join(tmpdir(), "scarlet-fixed-effects-"));

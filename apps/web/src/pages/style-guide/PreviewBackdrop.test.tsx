@@ -62,12 +62,12 @@ const guideWithVideoBackdrop: StyleGuideRecord = {
   ...baseGuide,
   previewBackdrop: {
     kind: "video",
-    name: "Scott Kelly.mp4",
+    name: "Breaking Slop News - Gu and Claudia.mp4",
     width: 1280,
     height: 720,
     duration: 10,
     sourceProjectId: "prj_1",
-    sourceProjectName: "Scott Kelly Interview",
+    sourceProjectName: "Sample: Breaking Slop News with Gu and Claudia",
     sourceMediaId: "med_1",
     sourceTime: 8,
     updatedAt: now,
@@ -139,7 +139,7 @@ it("shows custom preview footage behind transparent graphics and in TransitionPr
   await act(async () => root.render(<TransitionPreview transition={push} phase={0.3} guide={guideWithVideoBackdrop} />));
   const clipA = container.querySelector(".sg-ab-clip.is-a")!;
   expect(clipA.querySelector("video.sg-backdrop-media")).not.toBeNull();
-  expect(clipA.querySelector(".sg-ab-tag")!.textContent).toBe("Clip A · Scott Kelly.mp4");
+  expect(clipA.querySelector(".sg-ab-tag")!.textContent).toBe("Clip A · Breaking Slop News - Gu and Claudia.mp4");
 });
 
 it("draws a custom backdrop image onto ColorLookPreview canvases when loaded", async () => {
@@ -213,9 +213,9 @@ it("lets the editor upload footage, pick from an existing video, and reset in St
     projects: [
       {
         projectId: "prj_1",
-        projectName: "Scott Kelly Interview",
+        projectName: "Sample: Breaking Slop News with Gu and Claudia",
         clips: [
-          { mediaId: "med_1", name: "Scott Kelly.mp4", kind: "video", duration: 43, width: 1280, height: 720, suggestedTime: 8 },
+          { mediaId: "med_1", name: "Breaking Slop News - Gu and Claudia.mp4", kind: "video", duration: 48.625, width: 1280, height: 720, suggestedTime: 8 },
           { mediaId: "med_2", name: "B-roll.mp4", kind: "video", duration: 15, width: 1280, height: 720, suggestedTime: 3 },
         ],
       },
@@ -229,8 +229,8 @@ it("lets the editor upload footage, pick from an existing video, and reset in St
 
   const modal = container.querySelector("dialog[open]")!;
   expect(modal).not.toBeNull();
-  expect(modal.textContent).toContain("Scott Kelly Interview");
-  expect(modal.textContent).toContain("Scott Kelly.mp4");
+  expect(modal.textContent).toContain("Sample: Breaking Slop News with Gu and Claudia");
+  expect(modal.textContent).toContain("Breaking Slop News - Gu and Claudia.mp4");
 
   const useBtn = [...modal.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent?.trim() === "Use in preview")!;
   await act(async () => { useBtn.click(); });
@@ -240,7 +240,7 @@ it("lets the editor upload footage, pick from an existing video, and reset in St
 
   // Re-render with updated guide: bar shows clip name and stage auto-switched to the transparent graphic over it!
   await renderStage();
-  expect(container.querySelector(".sg-backdrop-bar")!.textContent).toContain("Scott Kelly.mp4");
+  expect(container.querySelector(".sg-backdrop-bar")!.textContent).toContain("Breaking Slop News - Gu and Claudia.mp4");
   expect(container.querySelector(".sg-graphic-stage video.sg-backdrop-media")).not.toBeNull();
 
   // Clicking inside the backdrop bar keeps the active graphic selected (never triggers outside-click deselect).
