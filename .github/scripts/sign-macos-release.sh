@@ -29,6 +29,10 @@ unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
 
 # Tauri signs its declared sidecars. ONNX add-ons and dynamic libraries are
 # resources, so they also need our Developer ID for Apple notarization.
+if [[ -e apps/desktop/src-tauri/binaries/chrome-headless-shell/resources ]]; then
+  echo "::error::Chrome's resources folder prevents valid macOS signing. Run node apps/desktop/scripts/fetch-chrome.mjs --target $1 to remove the unused Google Docs reading-mode helper."
+  exit 1
+fi
 while IFS= read -r -d '' binary; do
   codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$binary"
 done < <(find apps/desktop/src-tauri/binaries/{speaker-runtime,uhm-runtime,chrome-headless-shell} -type f \( -name '*.dylib' -o -name '*.node' \) -print0)
@@ -41,7 +45,12 @@ codesign --verify --strict --verbose=2 "$chrome"
 # The installer build already ran the bundle hook (FFmpeg and headless browser checks, licence notices) with no
 # secrets. Skip it here, so no build tool or dependency script runs while the signing identity and Apple ID can be read.
 pnpm --filter @scarlet/desktop exec tauri bundle --target "$1" --bundles app,dmg --config '{"build":{"beforeBundleCommand":""}}'
-app="$BUNDLE/macos/Scarlet.app"
+apps=("$BUNDLE"/macos/*.app)
+if [[ ${#apps[@]} -ne 1 || ! -d "${apps[0]}" ]]; then
+  echo "::error::Expected exactly one .app in $BUNDLE/macos."
+  exit 1
+fi
+app="${apps[0]}"
 codesign --verify --deep --strict --verbose=2 "$app"
 codesign --verify --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\"" "$app/Contents/Resources/chrome-headless-shell/chrome-headless-shell"
 codesign --verify -R="anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\"" "$app"
