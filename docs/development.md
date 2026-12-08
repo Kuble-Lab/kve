@@ -66,6 +66,8 @@ An English dialogue pass using bundled Whisper can download about 1.1 GB across 
 
 ## Package a desktop build
 
+For local Developer ID signing and notarization, see [Local signed macOS builds](release-macos.md).
+
 Build on the target operating system and architecture. The desktop workflow uses Node.js 24. After `pnpm install --frozen-lockfile` and `pnpm build`, build the engine sidecar at the path Tauri expects, then build the installer. On Apple Silicon, run the following from the repository root.
 
 ```sh

@@ -22,6 +22,13 @@ export const BUILDS = {
 };
 export const chromeExecutable = target => target.includes("windows") ? "chrome-headless-shell.exe" : "chrome-headless-shell";
 
+export function pruneForSigning(folder, target) {
+  if (!target.endsWith("-apple-darwin")) return;
+  // On case-insensitive macOS, resources makes codesign treat this folder as a bundle.
+  // It only holds a Google Docs reading-mode helper, unused by headless rendering.
+  rmSync(join(folder, "resources"), { recursive: true, force: true });
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const binDir = resolve(here, "../src-tauri/binaries");
 // tauri.conf.json bundles this folder as the chrome-headless-shell resource on every platform.
@@ -51,6 +58,7 @@ async function main() {
     return;
   }
   if (!args.includes("--force") && installedChrome(target)) {
+    pruneForSigning(dest, target);
     console.log(`[chrome] verified headless shell ${CHROME_VERSION} for ${target}`);
     return;
   }
@@ -70,6 +78,7 @@ async function main() {
     const exe = join(folder, chromeExecutable(target));
     if (!existsSync(exe) || !statSync(exe).size) throw new Error(`${chromeExecutable(target)} not found in ${url}`);
     if (!target.includes("windows") && !(statSync(exe).mode & 0o111)) throw new Error(`${exe} lost its executable bit while unpacking`);
+    pruneForSigning(folder, target);
     if (process.platform === "darwin") {
       // A download can carry a quarantine flag; the release workflow signs the folder before bundling.
       try { execFileSync("xattr", ["-cr", folder]); } catch { /* not quarantined */ }

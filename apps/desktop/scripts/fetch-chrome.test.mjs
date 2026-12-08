@@ -1,9 +1,27 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BUILDS, CHROME_VERSION, chromeExecutable, installedChrome } from "./fetch-chrome.mjs";
+import { BUILDS, CHROME_VERSION, chromeExecutable, installedChrome, pruneForSigning } from "./fetch-chrome.mjs";
+
+for (const target of Object.keys(BUILDS)) {
+  test(`signing cleanup only removes resources on macOS: ${target}`, t => {
+    const folder = mkdtempSync(join(tmpdir(), "scarlet-chrome-prune-"));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const helper = join(folder, "resources", "accessibility", "reading_mode_gdocs_helper");
+    mkdirSync(helper, { recursive: true });
+    writeFileSync(join(helper, "content.js"), "reading mode");
+    writeFileSync(join(folder, "chrome-headless-shell"), "keep browser");
+    pruneForSigning(folder, target);
+    assert.equal(existsSync(join(folder, "resources")), !target.endsWith("-apple-darwin"));
+    assert.equal(readFileSync(join(folder, "chrome-headless-shell"), "utf8"), "keep browser");
+    if (!target.endsWith("-apple-darwin")) assert.equal(readFileSync(join(helper, "content.js"), "utf8"), "reading mode");
+    rmSync(join(folder, "resources"), { recursive: true, force: true });
+    assert.doesNotThrow(() => pruneForSigning(folder, target));
+    assert.doesNotThrow(() => pruneForSigning(join(folder, "missing"), target));
+  });
+}
 
 test("pins one headless shell build for every desktop target", () => {
   assert.deepEqual(Object.keys(BUILDS).sort(), ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]);
@@ -28,6 +46,10 @@ test("a fetched folder counts only for its own target and pinned archive, and su
   const pin = (fields = {}) => writeFileSync(receipt, JSON.stringify({ target, version: CHROME_VERSION, archive: BUILDS[target].sha256, ...fields }));
   assert.equal(installedChrome(target, folder, receipt), false);
   pin();
+  assert.equal(installedChrome(target, folder, receipt), true);
+  // A previously fetched archive can be cleaned in place without invalidating its receipt.
+  mkdirSync(join(folder, "resources"));
+  pruneForSigning(folder, target);
   assert.equal(installedChrome(target, folder, receipt), true);
   // Signing the executable changes its bytes, not what was fetched.
   writeFileSync(join(folder, "chrome-headless-shell"), Buffer.alloc(3 * 1024 * 1024, 1));
