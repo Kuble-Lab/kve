@@ -12,7 +12,9 @@ Kuble Video Editor (KVE) ist ein Fork von [Scarlet](https://github.com/Forward-F
 </p>
 
 <p align="center">
-  <a href="https://github.com/Forward-Future/scarlet/releases/latest"><strong>Download for macOS, Windows &amp; Ubuntu</strong></a>
+  <a href="https://github.com/Kuble-Lab/kve/releases/tag/kve-v0.1.4-1"><strong>KVE herunterladen (Vorschau, macOS Apple Silicon)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Forward-Future/scarlet/releases/latest">Original Scarlet für macOS, Windows &amp; Ubuntu</a>
   &nbsp;·&nbsp;
   <a href="#editing-skills--learnings">Editing Skills</a>
 </p>
