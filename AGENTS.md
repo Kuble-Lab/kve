@@ -108,3 +108,5 @@ When the editor reports a mistake in a dialogue cut, or before any change to how
 - Shape tools to what the harness delivers (`packages/shared/src/capabilities.ts`); never ask the model to judge its own abilities.
 - Put tool mechanics in tool descriptions, taste in skills and Scarlet's contract in `SCARLET_INTRO`, each stated once.
 - Measure changes that could affect a cut with `evals/`, using Gemini 4 Neon at medium effort (`gemini:gemini-4-neon:medium`) for evals and benchmarks unless asked otherwise. Never commit user media, transcripts or results.
+
+Code work by agents always uses Codex with the model `gpt-6.3-astra` (the maintainer asked for this on 2026-12-11). If it is not available, say so instead of switching to another model silently.
