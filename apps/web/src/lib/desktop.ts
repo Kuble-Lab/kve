@@ -254,6 +254,14 @@ export const desktop = {
   pickFolder: (title: string) => invoke<string | null>("plugin:dialog|open", { options: { title, directory: true, multiple: false } }),
   installCrisperModel: (directory: string) => invoke<void>("install_crisper_model", { directory }),
   pickFiles: () => invoke<string[]>("pick_files"),
+  motionInstalled: () => invoke<boolean>("motion_installed"),
+  motionPanel: () => invoke<string>("motion_panel"),
+  beginMotion: (project: string, slots: { key: string; extension: string; size: number }[]) =>
+    invoke<string>("motion_begin", { project, slots }),
+  writeMotion: (ticket: string, index: number, bytes: Uint8Array) =>
+    nativeInvoke<void>("motion_chunk", bytes, { headers: { "x-motion-ticket": ticket, "x-motion-index": String(index) } }),
+  renderMotion: (ticket: string) => invoke<string>("motion_render", { ticket }),
+  cancelMotion: (ticket: string) => invoke<void>("motion_cancel", { ticket }),
   info: () => invoke<DesktopInfo>("desktop_info"),
   saveEditorModel: (selection: AgentPick) => invoke<void>("save_editor_model", { selection }),
   saveShortcuts: (settings: SavedShortcuts) => invoke<void>("save_shortcuts", { settings }),

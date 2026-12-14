@@ -18,6 +18,7 @@ import { RemoteLibraryModal } from "../components/media/RemoteLibraryVideos";
 import { SendProgress } from "../components/media/SendProgress";
 import { cachedComputer, useFileSends } from "../lib/linkedDevices";
 import { MediaStatusLine } from "../components/media/MediaStatusLine";
+import { MotionPanel } from "../components/media/MotionPanel";
 import { cacheLabel, cachePercent, useSourceCaches } from "../components/media/sourceCaches";
 import { useMediaProcessing } from "../components/media/useMediaProcessing";
 import { ComputerIcon } from "../components/ui/ComputerIcon";
@@ -171,6 +172,14 @@ export function MediaPage({ uploads, openId, headerSlot, inDrawer = false, onPla
   const { items, start, startPaths, localImport, dismiss } = uploads;
   const [picking, setPicking] = useState(false);
   const [remotePickerOpen, setRemotePickerOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
+  const [motionInstalled, setMotionInstalled] = useState(false);
+  useEffect(() => {
+    if (!IS_DESKTOP || activeDevice) return;
+    let live = true;
+    desktop.motionInstalled().then(installed => { if (live) setMotionInstalled(installed); }).catch(() => {});
+    return () => { live = false; };
+  }, [current?.id]);
   const fileInput = useRef<HTMLInputElement>(null);
   // A file being copied in holds the picker until it is in. A link can download for minutes, and more files can wait behind it.
   const adding = picking || (!!localImport && !isLink(localImport.path));
@@ -243,7 +252,8 @@ export function MediaPage({ uploads, openId, headerSlot, inDrawer = false, onPla
   ) : null;
 
   const showHeaderAdd = media.length > 0 || Boolean(remoteComputer && (localImport || sends.length > 0));
-  const headerControls = (showHeaderAdd || (clips.length === 0 && processing.available)) ? (
+  const canUseMotion = IS_DESKTOP && !activeDevice && motionInstalled;
+  const headerControls = (showHeaderAdd || canUseMotion || (clips.length === 0 && processing.available)) ? (
     <>
       {clips.length === 0 && processing.available && (
         <button type="button" className="btn-quiet aria-disabled:opacity-60" aria-disabled={processing.busy}
@@ -257,6 +267,10 @@ export function MediaPage({ uploads, openId, headerSlot, inDrawer = false, onPla
           <ComputerIcon device={remoteComputer} size={12} /><span>From {remoteComputer.name}</span>
         </button>
       )}
+      {canUseMotion && <button type="button" className="btn-ghost media-header-add" disabled={adding}
+        onClick={() => setMotionOpen(true)} title="Create a scene with the local Kuble Motion engine">
+        <Icon name="film" size={12} /> Kuble Motion
+      </button>}
       {media.length > 0 && <button type="button" className="btn-ghost media-header-add" aria-describedby="media-file-types" disabled={adding} onClick={addFiles}>
         <Icon name="upload" size={12} /> Add files
       </button>}
@@ -429,6 +443,11 @@ export function MediaPage({ uploads, openId, headerSlot, inDrawer = false, onPla
 
   return (
     <div className="media-view">
+      {canUseMotion && motionOpen && <MotionPanel key={current.id} onClose={() => setMotionOpen(false)}
+        onAdd={async (path) => {
+          if (activeDevice || useProjectStore.getState().current?.id !== current.id) throw new Error("The project changed. The rendered file is in your Movies folder.");
+          await startPaths([path], { expand: false });
+        }} />}
       {inDrawer ? (headerSlot && headerControls ? createPortal(headerControls, headerSlot) : null) : (
         headerControls && <div className="mb-2 flex flex-wrap items-center justify-end gap-2">{headerControls}</div>
       )}
