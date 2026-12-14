@@ -37,6 +37,12 @@ Demo: Breaking Slop News mit Gu und Claudia, geschnitten in KVE. Der 9:16-Short 
   <img src="assets/kve-short-9x16.png" width="100%" alt="Der Mix Short 9:16 in KVE: vertikaler Player mit Claudia und grossen Captions, darunter die Timeline des 27-Sekunden-Shorts.">
 </p>
 
+### Kuble Motion im Editor
+
+Mit einer separat installierten Kuble Motion Engine erscheint in lokalen Projekten unter **Media** die Schaltfläche **Kuble Motion**. Öffne eine Szene, bearbeite sie und wähle **Render and add to Media**. Die App rendert ein MP4 auf diesem Rechner und fügt es der Medienbibliothek hinzu. Von dort kannst du den Clip im Schnitt verwenden. Die bearbeitbare Projektdatei sicherst du im Motion-Fenster separat.
+
+Für die Anbindung erwartet KVE das eingerichtete Motion-Paket im Ordner `.kuble-motion` deines Benutzerverzeichnisses. Fehlt die Installation, bleibt die Schaltfläche ausgeblendet. Für ein Projekt auf einem verbundenen Rechner steht die Funktion nicht zur Verfügung.
+
 ### Weitere MCP-Server (z.B. Kuble Creative Director)
 
 Unter **Settings → Advanced → Additional MCP servers** lassen sich HTTPS-MCP-Server mit Bearer-Token hinterlegen. KVE gibt sie an Claude Code, Codex und Gemini weiter. Der Schlüssel bleibt verschlüsselt auf dem Rechner; die Oberfläche zeigt nur «Access key saved».

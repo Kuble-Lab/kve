@@ -11,6 +11,7 @@ mod awake;
 mod crisper;
 mod ffmpeg;
 mod export;
+mod motion;
 #[cfg(windows)]
 mod find_shortcut;
 mod updates;
@@ -165,6 +166,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(commands::ExportDestinations::default())
+        .manage(motion::MotionState::default())
         // Closing the window quits Scarlet: ⌘W, the close button and Alt+F4 ask first when that would stop work.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -198,6 +200,12 @@ pub fn run() {
             commands::finish_text_export,
             commands::reveal_path,
             commands::pick_files,
+            motion::motion_installed,
+            motion::motion_panel,
+            motion::motion_begin,
+            motion::motion_chunk,
+            motion::motion_render,
+            motion::motion_cancel,
             commands::desktop_log,
             commands::desktop_info,
             commands::save_editor_model,
