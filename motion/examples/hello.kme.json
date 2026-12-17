@@ -1,0 +1,22 @@
+{
+  "schema": "kuble.motion/v1",
+  "fps": 30,
+  "stage": { "format": "16:9", "background": "#11151f", "duration": "auto", "quality": "standard" },
+  "layers": [
+    {
+      "id": "title", "type": "text", "text": "Hallo Kuble", "size": 7.6, "weight": 750, "color": "#fffdf5",
+      "x": 7, "y": 39, "w": 45, "h": 13, "start": 0, "duration": 4, "kinetic": "words", "reveal": 1.2,
+      "exit": { "type": "fade", "duration": 0.4 }
+    },
+    {
+      "id": "subtitle", "type": "text", "text": "Mein erster 3D-Titel", "size": 2.55, "weight": 450, "color": "#c4c9da",
+      "x": 7.3, "y": 55, "w": 43, "h": 7, "start": 0, "duration": 4,
+      "enter": { "type": "fade", "duration": 0.7 }, "exit": { "type": "fade", "duration": 0.4 }
+    },
+    {
+      "id": "sculpture", "type": "mesh", "mesh": "knot", "fill": "#f75f2b", "rim": "#ffdeb3",
+      "x": 46, "y": 4, "w": 52, "h": 92, "start": 0, "duration": 4, "spin": 32, "yaw": -25,
+      "exit": { "type": "fade", "duration": 0.4 }
+    }
+  ]
+}

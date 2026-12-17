@@ -1,0 +1,19 @@
+{
+  "name": "@kuble-lab/motion-core",
+  "version": "0.1.0",
+  "description": "Local 3D titles, editable scenes and HD video for Kuble Motion",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "src/project.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test test/project.test.js",
+    "test:render": "node test/render.js",
+    "motion": "node scripts/kuble-motion.js",
+    "package": "node scripts/release.js"
+  }
+}
