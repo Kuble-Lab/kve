@@ -14,6 +14,8 @@ Kuble Video Editor (KVE) ist ein Fork von [Scarlet](https://github.com/Forward-F
 <p align="center">
   <a href="https://github.com/Kuble-Lab/kve/releases/tag/kve-v0.1.4-1"><strong>KVE herunterladen (Vorschau, macOS Apple Silicon)</strong></a>
   &nbsp;·&nbsp;
+  <a href="https://github.com/Kuble-Lab/kve/releases/tag/motion-core-v0.1.0"><strong>Kuble Motion Core herunterladen</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/Forward-Future/scarlet/releases/latest">Original Scarlet für macOS, Windows &amp; Ubuntu</a>
   &nbsp;·&nbsp;
   <a href="#editing-skills--learnings">Editing Skills</a>
@@ -22,6 +24,10 @@ Kuble Video Editor (KVE) ist ein Fork von [Scarlet](https://github.com/Forward-F
 <p align="center">
   <img src="assets/kve-workspace.png" width="100%" alt="Kuble Video Editor workspace: Needs review on the left, the player with an open cut card and Before/After toggle, and the docked timeline below.">
 </p>
+
+## Kuble Motion Core
+
+[Motion Core](motion/README.md) ist der offene, lokal nutzbare Editor für animierte Titel und einfache 3D-Objekte. [Lade die HTML-Datei herunter](https://github.com/Kuble-Lab/kve/releases/download/motion-core-v0.1.0/Kuble-Motion-Core-0.1.0.html), öffne sie in Chrome und ersetze «Hallo Kuble» durch deinen Text. Mit **MP4 exportieren** erhältst du einen stummen HD-Clip. Ziehe ihn in die Mediathek von KVE. Mit **Speichern** behältst du die bearbeitbare Szene.
 
 ## Demo
 

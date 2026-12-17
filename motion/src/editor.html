@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<!--
+@@LICENCE@@
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kuble-motion-host" content="standalone">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>Kuble Motion Core</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="2.6">
+        <ellipse cx="18" cy="18" rx="7.7" ry="15.5" transform="rotate(42 18 18)"/>
+        <ellipse cx="18" cy="18" rx="7.7" ry="15.5" transform="rotate(-42 18 18)"/>
+        <path d="M4.4 17.5c1.6-6.2 25.6-6.3 27.2 0 1.6 7.3-28.8 7.3-27.2 0Z" opacity=".7"/>
+      </g>
+    </svg>
+    <strong>Kuble Motion</strong><span>Core</span>
+  </div>
+  <div class="history">
+    <button id="undo" data-icon="undo" title="Rückgängig (⌘/Ctrl Z)" disabled></button>
+    <button id="redo" data-icon="redo" title="Wiederholen (⇧ ⌘/Ctrl Z)" disabled></button>
+  </div>
+  <strong id="title">Hallo Kuble</strong>
+  <nav>
+    <button id="help" data-icon="help" title="Hilfe und Tastatur"></button>
+    <button id="open" data-icon="open" title="Szene öffnen"><span>Öffnen</span></button>
+    <button id="save" data-icon="save" title="Bearbeitbare Szene speichern"><span>Speichern</span></button>
+    <button id="export" class="primary" data-icon="download" title="Stummes Video exportieren">MP4<span> exportieren</span></button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </nav>
+</header>
+<main>
+  <section id="stack">
+    <div class="section-head"><h2>Ebenen</h2><button id="reset" data-icon="new" title="Neue Szene aus der Vorlage">Neu</button></div>
+    <div id="new-layers" class="tools">
+      <button data-icon="text" data-new="text">Text</button>
+      <button data-icon="shape" data-new="shape">Form</button>
+      <button data-icon="mesh" data-new="mesh">3D</button>
+    </div>
+    <div id="layers"></div>
+    <div id="order" class="tools">
+      <button id="up" data-icon="up" title="Eine Ebene nach vorne"></button>
+      <button id="down" data-icon="down" title="Eine Ebene nach hinten"></button>
+      <button id="duplicate" data-icon="duplicate" title="Ebene duplizieren"></button>
+      <button id="remove" data-icon="trash" title="Ebene löschen"></button>
+    </div>
+    <div class="stage-options">
+      <h2>Bühne</h2>
+      <label>Format<select id="format"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+      <label>Bildrate<select id="fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      <label>Dauer (s)<input id="duration" type="number" step="0.1" min="1" max="180" placeholder="Auto" title="Leer lassen für automatische Länge"></label>
+      <label>Hintergrund<input id="background" type="color"></label>
+    </div>
+  </section>
+  <section id="studio" aria-label="Vorschau">
+    <div class="monitor"><strong>Vorschau</strong><span id="dimensions"></span></div>
+    <div id="viewport">
+      <div id="stage"><canvas id="preview" width="960" height="540" aria-label="Bearbeitbare Videovorschau"></canvas><div id="bounds" hidden></div></div>
+    </div>
+    <div class="transport">
+      <span id="now"></span>
+      <div class="tools">
+        <button id="rewind" data-icon="rewind" title="Zum Anfang (Pos1)"></button>
+        <button id="previous" data-icon="left" title="Ein Bild zurück (←)"></button>
+        <button id="play" data-icon="play" title="Abspielen (Leertaste)"></button>
+        <button id="next" data-icon="right" title="Ein Bild weiter (→)"></button>
+        <button id="loop" data-icon="loop" title="Wiedergabe wiederholen" aria-pressed="true"></button>
+      </div>
+      <span id="end"></span>
+    </div>
+  </section>
+  <aside id="inspector">
+    <div class="section-head"><h2 id="properties-title">Eigenschaften</h2><span id="kind"></span></div>
+    <div id="controls"></div>
+  </aside>
+  <section id="time" aria-label="Zeitleiste">
+    <div class="timeline-head"><h2>Zeitleiste</h2><div id="ruler"></div></div>
+    <div id="tracks"></div>
+    <div id="cursor" aria-hidden="true"></div>
+  </section>
+</main>
+<div id="message" role="status" hidden></div>
+<dialog id="dialog">
+  <form method="dialog">
+    <h2 id="question"></h2>
+    <div id="detail"></div>
+    <footer><button id="back" value="cancel">Abbrechen</button><button id="accept" class="primary" value="ok">OK</button></footer>
+  </form>
+</dialog>
+<dialog id="progress">
+  <h2>MP4 exportieren</h2><p id="count"></p><progress id="bar" value="0" max="100"></progress>
+  <footer><button id="cancel">Abbrechen</button></footer>
+</dialog>
+<script>@@SCRIPT@@</script>
+</body>
+</html>
